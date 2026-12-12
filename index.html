@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/emperium-logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emperium</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <template id="file-launch-help">
+      <main>
+        <h1>Emperium</h1>
+        <p>Abre la aplicación desde <a href="http://localhost:5173/">localhost:5173</a>.</p>
+        <p>Si el servidor está apagado, ejecuta <code>npm run dev</code> desde la carpeta del proyecto.</p>
+      </main>
+    </template>
+    <script>
+      if (window.location.protocol === 'file:') {
+        document.getElementById('root').append(
+          document.getElementById('file-launch-help').content.cloneNode(true)
+        )
+      }
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,285 @@
+/* =====================================================================
+   AUTENTICACIÓN Y DASHBOARD
+   Archivo de estilos para LoginPage, ChangePasswordPage y pantallas de estado.
+   Ajustes rápidos: ancho de tarjeta (.auth-card), radios, espaciado y
+   colores de botones (.primary-button / .secondary-button).
+   ===================================================================== */
+
+
+/* Centra las pantallas de acceso, carga, pendiente y dashboard. */
+.auth-container,
+.status-container {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+}
+
+/* Tarjeta común de autenticación y estados de cuenta. */
+.auth-card,
+.status-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 36px;
+  background: var(--agenda-panel);
+  border: 1px solid var(--agenda-border);
+  border-radius: 18px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / .14);
+}
+
+.brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: var(--agenda-accent-soft);
+  font-size: 21px;
+  font-weight: 750;
+  margin-bottom: 36px;
+}
+
+.auth-heading {
+  margin-bottom: 26px;
+}
+
+.auth-heading h1,
+.status-card h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  letter-spacing: -0.7px;
+}
+
+.auth-heading p,
+.status-card > p {
+  color: var(--agenda-muted);
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-form label {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  border: 1px solid var(--agenda-border);
+  border-radius: var(--radius-control);
+  color: var(--agenda-muted);
+  transition: border-color 0.2s;
+}
+
+.input-wrapper:focus-within {
+  border-color: var(--agenda-blue);
+}
+
+.input-wrapper input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: none;
+  outline: none;
+  color: var(--agenda-text);
+  background: transparent;
+  font-size: 14px;
+}
+
+.input-wrapper input:focus-visible {
+  outline: none;
+}
+
+.input-wrapper input::placeholder {
+  color: var(--agenda-muted);
+}
+
+/* Botones reutilizables. Modifica min-height y font-size para su tamaño global. */
+.primary-button,
+.secondary-button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: var(--radius-control);
+  border: none;
+  font-weight: 650;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+/* Acción principal: el azul de marca se ajusta aquí. */
+.primary-button {
+  margin-top: 14px;
+  background: var(--agenda-selection);
+  color: var(--agenda-text);
+}
+
+.primary-button:hover {
+  background: var(--agenda-selection);
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.secondary-button {
+  margin-top: 12px;
+  background: var(--agenda-panel);
+  color: var(--agenda-muted);
+}
+
+.secondary-button:hover {
+  background: var(--agenda-panel-alt);
+}
+
+.button-link {
+  text-decoration: none;
+}
+
+.auth-alternative {
+  margin-top: 25px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--agenda-muted);
+}
+
+.auth-alternative a {
+  color: var(--agenda-accent-soft);
+  font-weight: 650;
+}
+
+.auth-footer {
+  margin: 30px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--agenda-border);
+  color: var(--agenda-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.form-error,
+.form-success {
+  padding: 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.form-error {
+  color: var(--agenda-danger);
+  background: var(--agenda-panel);
+}
+
+.form-success {
+  color: var(--agenda-success);
+  background: var(--agenda-panel);
+}
+
+.status-card {
+  text-align: center;
+}
+
+.status-card .primary-button,
+.status-card .secondary-button {
+  margin-top: 16px;
+}
+
+.status-card small {
+  display: block;
+  margin-top: 20px;
+  color: var(--agenda-muted);
+}
+
+/* Tamaño del avatar en el dashboard. */
+.profile-avatar,
+.profile-avatar-placeholder {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-avatar-placeholder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--agenda-panel);
+  color: var(--agenda-accent-soft);
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.profile-details {
+  margin-top: 24px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--agenda-panel);
+  text-align: left;
+  font-size: 13px;
+}
+
+.profile-details p {
+  overflow-wrap: anywhere;
+}
+
+.next-feature {
+  margin-top: 24px;
+  font-size: 12px;
+  color: var(--agenda-muted);
+}
+
+/* Ajustes de tarjetas para teléfonos estrechos. */
+@media (max-width: 480px) {
+  .auth-container,
+  .status-container {
+    padding: 14px;
+  }
+
+  .auth-card,
+  .status-card {
+    padding: 26px 20px;
+  }
+
+  .auth-heading h1,
+  .status-card h1 {
+    font-size: 24px;
+  }
+
+}
+
+/* Nota de seguridad de la pantalla de cambio de contraseña.
+   Se mantiene fuera del media query para que también se vea en escritorio. */
+.password-note {
+  margin-top: 4px;
+  color: var(--agenda-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Espacio entre icono y texto en botones secundarios. */
+.secondary-button {
+  gap: 8px;
+}
+
+.primary-button { background: var(--agenda-blue); color: var(--agenda-on-accent); }
+.primary-button:hover:not(:disabled) { background: var(--agenda-accent-soft); color: var(--agenda-on-accent); }
+.secondary-button { color: var(--agenda-text); border: 1px solid var(--agenda-border); }
+.secondary-button:hover { background: var(--agenda-hover); }
+.auth-card, .status-card { border-radius: var(--radius-card); box-shadow: none; }
+.input-wrapper { background: var(--agenda-panel-alt); }
+.input-wrapper input { color: var(--agenda-text); }
+.brand { color: var(--agenda-accent-soft); }

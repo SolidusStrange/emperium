@@ -1,0 +1,1178 @@
+/*
+ * Página principal del calendario compartido.
+ * Gestiona navegación, filtros, disponibilidad propia, coincidencias horarias
+ * y renderizado de eventos. Las operaciones de base de datos viven en calendarService.ts.
+ */
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
+import { Temporal } from 'temporal-polyfill'
+import { Link, Navigate } from 'react-router-dom'
+import FullCalendar from '@fullcalendar/react'
+import classicTheme from '@fullcalendar/react/themes/classic'
+import spanishLocale from '@fullcalendar/react/locales/es'
+import dayGridPlugin from '@fullcalendar/react/daygrid'
+import timeGridPlugin from '@fullcalendar/react/timegrid'
+import interactionPlugin, { Draggable } from '@fullcalendar/react/interaction'
+import {
+  ArrowLeft,
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Layers3,
+  Settings2,
+  UserRound,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react'
+
+import MemberIdentity, { MemberAvatar } from '../components/MemberIdentity'
+import { CALENDAR_TIME_ZONE, santiagoDateTimeToIso, santiagoDay, santiagoDayStart } from '../lib/eventHelpers'
+import Brand from '../components/Brand'
+import BacklogEventCard from '../components/BacklogEventCard'
+import CoordinationModal from '../components/CoordinationModal'
+import ProposalModal from '../components/ProposalModal'
+import ScheduledEventModal from '../components/ScheduledEventModal'
+import { useAuth } from '../contexts/AuthContext'
+import {
+  createAvailabilitySlot,
+  deleteAvailabilitySlot,
+  loadCalendarData,
+} from '../services/calendarService'
+import type { CreatedProposalResult } from '../services/proposalService'
+import type {
+  AvailabilitySlot,
+  BacklogEvent,
+  CalendarData,
+  CalendarMember,
+  ScheduledEvent,
+} from '../types/calendar'
+import '@fullcalendar/react/skeleton.css'
+import '@fullcalendar/react/themes/classic/theme.css'
+import './CalendarPage.css'
+
+// Vistas disponibles en la barra superior.
+type ViewMode = 'month' | 'week' | 'day'
+
+type VisibleRange = {
+  start: string
+  end: string
+}
+
+type CalendarEventItem = {
+  id: string
+  title: string
+  start: string
+  end?: string
+  allDay?: boolean
+  interactive?: boolean
+  backgroundColor: string
+  borderColor: string
+  textColor: string
+  display: 'block'
+  extendedProps: Record<string, unknown>
+}
+
+const LONG_DATE_FORMAT = new Intl.DateTimeFormat('es-CL', {
+  weekday: 'long',
+  timeZone: CALENDAR_TIME_ZONE,
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+const MONTH_FORMAT = new Intl.DateTimeFormat('es-CL', {
+  timeZone: CALENDAR_TIME_ZONE,
+  month: 'long',
+  year: 'numeric',
+})
+const TIME_FORMAT = new Intl.DateTimeFormat('es-CL', {
+  timeZone: CALENDAR_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function dateKey(date: Date): string {
+  return santiagoDay(date).toString()
+}
+
+function calendarDate(day: Temporal.PlainDate): Date {
+  return new Date(santiagoDateTimeToIso(day.toString(), '12:00'))
+}
+
+// Presenta los horarios en formato de 24 horas para la zona horaria de la aplicación.
+function localTime(date: Date): string {
+  return TIME_FORMAT.format(date)
+}
+
+type AvailabilityOverlap = {
+  start: Date
+  end: Date
+  userIds: string[]
+}
+
+// Divide el día en segmentos según cada inicio/fin y devuelve los intervalos
+// donde coinciden dos o más miembros. Fusiona segmentos contiguos con el mismo grupo.
+function findAvailabilityOverlaps(
+  slots: AvailabilitySlot[]
+): AvailabilityOverlap[] {
+
+  const validSlots = slots
+    .map(slot => ({
+      userId: slot.user_id,
+      start: new Date(slot.starts_at).getTime(),
+      end: new Date(slot.ends_at).getTime(),
+    }))
+    .filter(slot =>
+      Number.isFinite(slot.start) &&
+      Number.isFinite(slot.end) &&
+      slot.end > slot.start
+    )
+
+  const boundaries = [
+    ...new Set(
+      validSlots.flatMap(slot => [slot.start, slot.end])
+    )
+  ].sort((a, b) => a - b)
+
+  const overlaps: AvailabilityOverlap[] = []
+
+  for (let i = 0; i < boundaries.length - 1; i++) {
+    const start = boundaries[i]
+    const end = boundaries[i + 1]
+
+    const userIds = [
+      ...new Set(
+        validSlots
+          .filter(slot => slot.start <= start && slot.end >= end)
+          .map(slot => slot.userId)
+      )
+    ].sort()
+
+    // Una coincidencia requiere al menos dos personas.
+    if (userIds.length < 2) continue
+
+    const previous = overlaps[overlaps.length - 1]
+
+    const sameMembers =
+      previous &&
+      previous.userIds.length === userIds.length &&
+      previous.userIds.every((id, index) => id === userIds[index])
+
+    // Une los intervalos consecutivos cuando coinciden las mismas personas.
+    if (previous && previous.end.getTime() === start && sameMembers) {
+      previous.end = new Date(end)
+    } else {
+      overlaps.push({
+        start: new Date(start),
+        end: new Date(end),
+        userIds,
+      })
+    }
+  }
+
+  return overlaps
+}
+
+
+function buildMiniMonthDays(month: Temporal.PlainDate): Temporal.PlainDate[] {
+  const first = month.with({ day: 1 })
+  const gridStart = first.subtract({ days: first.dayOfWeek - 1 })
+  return Array.from({ length: 42 }, (_, days) => gridStart.add({ days }))
+}
+
+// Mini calendario lateral: permite cambiar de mes y seleccionar una fecha.
+function MiniCalendar({
+  monthDate,
+  selectedDate,
+  onSelectDate,
+  onChangeMonth,
+}: {
+  monthDate: Temporal.PlainDate
+  selectedDate: string
+  onSelectDate: (date: Temporal.PlainDate) => void
+  onChangeMonth: (direction: -1 | 1) => void
+}) {
+  const days = buildMiniMonthDays(monthDate)
+  const weekdayLabels = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+
+  return (
+    <section className="mini-calendar">
+      <div className="mini-calendar__heading">
+        <strong>{MONTH_FORMAT.format(calendarDate(monthDate))}</strong>
+        <div>
+          <button type="button" aria-label="Mes anterior" onClick={() => onChangeMonth(-1)}>
+            <ChevronLeft size={15} />
+          </button>
+          <button type="button" aria-label="Mes siguiente" onClick={() => onChangeMonth(1)}>
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div className="mini-calendar__grid mini-calendar__weekdays">
+        {weekdayLabels.map((day) => <span key={day}>{day}</span>)}
+      </div>
+
+      <div className="mini-calendar__grid">
+        {days.map((day) => {
+          const key = day.toString()
+          const isCurrentMonth = day.month === monthDate.month
+          const isSelected = key === selectedDate
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`mini-calendar__day${isCurrentMonth ? '' : ' is-outside'}${isSelected ? ' is-selected' : ''}`}
+              onClick={() => onSelectDate(day)}
+              aria-pressed={isSelected}
+            >
+              <span>{day.day}</span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+// Personaliza el contenido de cada evento FullCalendar: disponibilidad o evento programado.
+function CalendarEventContent(arg: {
+  event: {
+    title: string
+    extendedProps: Record<string, unknown>
+  }
+  timeText: string
+  availableMembers?: readonly CalendarMember[]
+}) {
+  const props = arg.event.extendedProps
+  const kind = String(props.kind ?? 'scheduled')
+  const watched = props.watched === true
+
+  if (kind === 'availability') {
+    return (
+      <div className="calendar-availability" role="group" aria-label="Miembros disponibles">
+        {arg.availableMembers?.map((member) => (
+          <span key={member.id} role="img" aria-label={member.display_name}>
+            <MemberAvatar member={member} size="small" />
+          </span>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div className={'calendar-event calendar-event--scheduled' + (watched ? ' is-watched' : '')}
+      title={arg.event.title + (watched ? ' · Vista' : '')}>
+      {arg.timeText && <span className="calendar-event__time">{arg.timeText}</span>}
+      <CalendarDays size={12} />
+      <span className="calendar-event__title">{arg.event.title}</span>
+      {watched && <span className="calendar-event__watched">Vista</span>}
+    </div>
+  )
+}
+
+// Componente de página: coordina estado de UI, consultas y acciones del usuario.
+export default function CalendarPage() {
+  const { user, profile, loading: authLoading } = useAuth()
+  const [viewMode, setViewMode] = useState<ViewMode>('month')
+  const [today, setToday] = useState(() => dateKey(new Date()))
+  const [referenceDate, setReferenceDate] = useState(() => santiagoDay(new Date()))
+  const [miniMonth, setMiniMonth] = useState(referenceDate)
+  const [selectedDate, setSelectedDate] = useState(referenceDate.toString())
+  const selectedDayIsPast = selectedDate < today
+  const [showAvailability, setShowAvailability] = useState(false)
+  const [showMembers, setShowMembers] = useState(false)
+  const [data, setData] = useState<CalendarData>({
+    members: [],
+    availability: [],
+    scheduledEvents: [],
+    backlogEvents: [],
+    watchedMovies: [],
+  })
+  const [visibleRange, setVisibleRange] = useState<VisibleRange>(() => ({
+    start: santiagoDayStart(referenceDate.with({ day: 1 }).subtract({ months: 1 })),
+    end: santiagoDayStart(referenceDate.with({ day: 1 }).add({ months: 2 })),
+  }))
+  const [loadingData, setLoadingData] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [pageError, setPageError] = useState('')
+  const [panelError, setPanelError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+  const [hiddenMemberIds, setHiddenMemberIds] = useState<string[]>([])
+  const [startTime, setStartTime] = useState('18:00')
+  const [endTime, setEndTime] = useState('23:00')
+  const [note, setNote] = useState('')
+  const [savingAvailability, setSavingAvailability] = useState(false)
+  const [proposalModalOpen, setProposalModalOpen] = useState(false)
+  const [proposalSuccessMessage, setProposalSuccessMessage] = useState('')
+  const [coordTarget, setCoordTarget] = useState<{
+    eventId: string
+    initialDate: string
+    initialStartTime: string | null
+  } | null>(null)
+  const [scheduledModalEventId, setScheduledModalEventId] = useState<string | null>(null)
+  const pendingTrayRef = useRef<HTMLElement | null>(null)
+  const loadRequest = useRef(0)
+  const ready = !authLoading && profile?.membership_status === 'approved' && !profile.must_change_password
+
+  useEffect(() => {
+    let timer: number
+    function updateDay() {
+      window.clearTimeout(timer)
+      const now = new Date()
+      const day = santiagoDay(now)
+      setToday(day.toString())
+      const next = Date.parse(santiagoDayStart(day.add({ days: 1 })))
+      timer = window.setTimeout(updateDay, Math.max(100, next - now.getTime()))
+    }
+    updateDay()
+    window.addEventListener('focus', updateDay)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', updateDay)
+    }
+  }, [])
+
+  // Recarga la información para el rango que está mostrando FullCalendar.
+  const refreshData = useCallback(async () => {
+    const request = ++loadRequest.current
+    setRefreshing(true)
+    setPageError('')
+
+    try {
+      const result = await loadCalendarData(visibleRange.start, visibleRange.end)
+      if (request === loadRequest.current) setData(result)
+    } catch (error) {
+      if (request === loadRequest.current) {
+        setPageError(error instanceof Error ? error.message : 'No se pudo cargar el calendario.')
+      }
+    } finally {
+      if (request === loadRequest.current) {
+        setLoadingData(false)
+        setRefreshing(false)
+      }
+    }
+  }, [visibleRange])
+
+  useEffect(() => {
+    if (!ready) return
+    void refreshData()
+  }, [ready, refreshData])
+
+  // Habilita drag and drop desde las tarjetas de la bandeja inferior hacia FullCalendar.
+  useEffect(() => {
+    const trayEl = pendingTrayRef.current
+    if (!trayEl) return
+
+    const draggable = new Draggable(trayEl, {
+      itemSelector: '.agenda-pending-card[data-event-id]',
+      minDistance: 8,
+      eventData: (el) => ({
+        title: el.dataset.eventTitle ?? 'Actividad',
+        create: false,
+      }),
+    })
+
+    return () => {
+      draggable.destroy()
+    }
+  }, [loadingData])
+
+  // Índice por ID para resolver rápidamente nombre, avatar y color de cada bloque.
+  const membersById = useMemo(
+    () => new Map(data.members.map((member) => [member.id, member])),
+    [data.members],
+  )
+
+  const visibleAvailability = useMemo(
+    () => data.availability.filter((slot) => !hiddenMemberIds.includes(slot.user_id)),
+    [data.availability, hiddenMemberIds],
+  )
+
+  const availabilityByDay = useMemo(() => {
+    const dailyMembers = new Map<string, Map<string, CalendarMember>>()
+    const startOfToday = Date.parse(santiagoDayStart(Temporal.PlainDate.from(today)))
+    const from = Math.max(startOfToday, Date.parse(visibleRange.start))
+    const to = Date.parse(visibleRange.end)
+    for (const slot of visibleAvailability) {
+      const member = membersById.get(slot.user_id)
+      const startsAt = Math.max(from, Date.parse(slot.starts_at))
+      const endsAt = Math.min(to, Date.parse(slot.ends_at))
+      if (!member || !(startsAt < endsAt)) continue
+      let day = santiagoDay(new Date(startsAt))
+      while (Date.parse(santiagoDayStart(day)) < endsAt) {
+        const key = day.toString()
+        const members = dailyMembers.get(key) ?? new Map<string, CalendarMember>()
+        members.set(member.id, member)
+        dailyMembers.set(key, members)
+        day = day.add({ days: 1 })
+      }
+    }
+    return new Map([...dailyMembers].map(([day, members]) => [day, [...members.values()]]))
+  }, [visibleAvailability, membersById, today, visibleRange])
+
+  const calendarEvents = useMemo<CalendarEventItem[]>(() => {
+    const availabilityEvents: CalendarEventItem[] = [...availabilityByDay.keys()].map((day) => ({
+      id: 'availability-' + day,
+      title: 'Disponibilidad',
+      start: day,
+      allDay: true,
+      interactive: false,
+      backgroundColor: 'transparent',
+      borderColor: 'transparent',
+      textColor: 'var(--agenda-text)',
+      display: 'block',
+      extendedProps: { kind: 'availability' },
+    }))
+
+    const eventItems: CalendarEventItem[] = data.scheduledEvents.map((event: ScheduledEvent) => ({
+      id: `event-${event.id}`,
+      title: event.title,
+      start: event.starts_at,
+      end: event.ends_at,
+      backgroundColor: event.status === 'completed' ? 'var(--agenda-hover)' : 'var(--agenda-selection)',
+      borderColor: event.status === 'completed' ? 'var(--agenda-muted)' : 'var(--agenda-blue)',
+      textColor: 'var(--agenda-text)',
+      display: 'block',
+      extendedProps: {
+        kind: 'scheduled',
+        watched: event.status === 'completed',
+        eventId: event.id,
+        category: event.category,
+        location: event.location,
+        coverPath: event.cover_path,
+      },
+    }))
+
+    return [...eventItems, ...availabilityEvents]
+  }, [data.scheduledEvents, availabilityByDay])
+
+  // Disponibilidad de todos los miembros para la fecha elegida.
+  const selectedDaySlots = useMemo(() => {
+    if (selectedDayIsPast) return []
+    const day = Temporal.PlainDate.from(selectedDate)
+    const start = Date.parse(santiagoDayStart(day))
+    const end = Date.parse(santiagoDayStart(day.add({ days: 1 })))
+    return data.availability.flatMap((slot) => {
+      const startsAt = Math.max(start, Date.parse(slot.starts_at))
+      const endsAt = Math.min(end, Date.parse(slot.ends_at))
+      return startsAt < endsAt
+        ? [{ ...slot, starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString() }]
+        : []
+    }).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+  }, [data.availability, selectedDate, selectedDayIsPast])
+
+  // Las coincidencias respetan los filtros activos de la barra lateral.
+  const selectedDayVisibleSlots = useMemo(
+    () => selectedDaySlots.filter(
+      slot => !hiddenMemberIds.includes(slot.user_id)
+    ),
+    [selectedDaySlots, hiddenMemberIds]
+  )
+
+  // Intersecciones horarias del día, calculadas a partir de bloques visibles.
+  const availabilityOverlaps = useMemo(
+    () => findAvailabilityOverlaps(selectedDayVisibleSlots),
+    [selectedDayVisibleSlots]
+  )
+
+  const groupDaySlots = selectedDayVisibleSlots.filter((slot) => slot.user_id !== user?.id)
+
+  const mySelectedDaySlots = useMemo(() => {
+    if (!user) return []
+    return selectedDaySlots.filter((slot) => slot.user_id === user.id)
+  }, [selectedDaySlots, user])
+
+  const mySelectedDate = useMemo(() => {
+    return calendarDate(Temporal.PlainDate.from(selectedDate))
+  }, [selectedDate])
+
+  function moveReferenceDate(direction: -1 | 1) {
+    const next = viewMode === 'month'
+      ? referenceDate.add({ months: direction })
+      : referenceDate.add({ days: direction * (viewMode === 'week' ? 7 : 1) })
+    selectMiniDate(next)
+  }
+
+  function selectMiniDate(date: Temporal.PlainDate) {
+    setSelectedDate(date.toString())
+    setReferenceDate(date)
+    setMiniMonth(date)
+  }
+
+  function handleDateClick(info: { date: Date; allDay: boolean }) {
+    setSelectedDate(dateKey(info.date))
+    setPanelError('')
+    setSuccessMessage('')
+    if (!info.allDay) {
+      const start = new Date(info.date)
+      const end = new Date(start.getTime() + 60 * 60 * 1000)
+      setStartTime(localTime(start))
+      setEndTime(localTime(end))
+    }
+  }
+
+  function handleTimeSelection(info: { start: Date; end: Date; allDay: boolean }) {
+    setSelectedDate(dateKey(info.start))
+    setPanelError('')
+    setSuccessMessage('')
+    if (info.allDay) return
+
+    if (dateKey(info.start) !== dateKey(info.end)) {
+      setPanelError('La disponibilidad debe quedar dentro de un mismo día. Puedes crear otro bloque para el día siguiente.')
+      return
+    }
+
+    setStartTime(localTime(info.start))
+    setEndTime(localTime(info.end))
+  }
+
+  // Valida rango, evita solapamientos propios y persiste el intervalo en Supabase.
+  async function handleSaveAvailability(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPanelError('')
+    setSuccessMessage('')
+
+    if (!user) {
+      setPanelError('No se encontró una sesión activa.')
+      return
+    }
+
+    if (selectedDate < dateKey(new Date())) {
+      setPanelError('Elige hoy o una fecha posterior para registrar disponibilidad.')
+      return
+    }
+
+    if (!selectedDate || !startTime || !endTime) {
+      setPanelError('Selecciona una fecha y un horario completo.')
+      return
+    }
+
+    let startsAt: Date
+    let endsAt: Date
+    try {
+      startsAt = new Date(santiagoDateTimeToIso(selectedDate, startTime))
+      endsAt = new Date(santiagoDateTimeToIso(selectedDate, endTime))
+    } catch (error) {
+      setPanelError(error instanceof Error ? error.message : 'No se pudo interpretar el horario.')
+      return
+    }
+
+    if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) {
+      setPanelError('La hora de término debe ser posterior a la hora de inicio.')
+      return
+    }
+
+    const hasOverlap = mySelectedDaySlots.some((slot) => {
+      const existingStart = new Date(slot.starts_at)
+      const existingEnd = new Date(slot.ends_at)
+      return startsAt < existingEnd && endsAt > existingStart
+    })
+
+    if (hasOverlap) {
+      setPanelError('Ese horario se superpone con otro bloque que ya registraste.')
+      return
+    }
+
+    setSavingAvailability(true)
+    try {
+      await createAvailabilitySlot({
+        userId: user.id,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        note: note.trim() || null,
+      })
+      setNote('')
+      setSuccessMessage('Tu disponibilidad quedó guardada.')
+      await refreshData()
+    } catch (error) {
+      setPanelError(error instanceof Error ? error.message : 'No se pudo guardar el horario.')
+    } finally {
+      setSavingAvailability(false)
+    }
+  }
+
+  // Elimina uno de los bloques propios del día seleccionado.
+  async function handleDeleteAvailability(slot: AvailabilitySlot) {
+    if (!user) return
+    const accepted = window.confirm('¿Eliminar este bloque de disponibilidad?')
+    if (!accepted) return
+
+    setPanelError('')
+    setSuccessMessage('')
+    try {
+      await deleteAvailabilitySlot(slot.id, user.id)
+      setSuccessMessage('Bloque eliminado.')
+      await refreshData()
+    } catch (error) {
+      setPanelError(error instanceof Error ? error.message : 'No se pudo eliminar el horario.')
+    }
+  }
+
+  // Alterna la visibilidad de un miembro sin borrar su disponibilidad de la base de datos.
+  function toggleMember(memberId: string) {
+    setHiddenMemberIds((current) => current.includes(memberId)
+      ? current.filter((id) => id !== memberId)
+      : [...current, memberId])
+  }
+
+  const activeCoordEvent = useMemo(
+    () =>
+      coordTarget
+        ? (data.backlogEvents.find((item) => item.id === coordTarget.eventId) ?? null)
+        : null,
+    [coordTarget, data.backlogEvents],
+  )
+
+  const activeScheduledEvent = useMemo(
+    () =>
+      scheduledModalEventId
+        ? (data.scheduledEvents.find((item) => item.id === scheduledModalEventId)
+          ?? data.watchedMovies.find((item) => item.id === scheduledModalEventId) ?? null)
+        : null,
+    [scheduledModalEventId, data.scheduledEvents, data.watchedMovies],
+  )
+
+  if (authLoading) {
+    return <main className="calendar-loading">Comprobando sesión...</main>
+  }
+
+  if (!user || !profile) return <Navigate to="/login" replace />
+  if (profile.membership_status !== 'approved' || profile.must_change_password) {
+    return <Navigate to="/" replace />
+  }
+
+  const monthTitle = MONTH_FORMAT.format(calendarDate(referenceDate))
+
+  function openCoordinationForEvent(
+    backlogEvent: BacklogEvent,
+    droppedDate?: Date,
+    allDay?: boolean,
+  ) {
+    const targetDate = droppedDate ? dateKey(droppedDate) : selectedDate
+    const targetTime =
+      droppedDate && allDay === false ? localTime(droppedDate) : null
+
+    if (droppedDate) {
+      setSelectedDate(targetDate)
+    }
+
+    setCoordTarget({
+      eventId: backlogEvent.id,
+      initialDate: targetDate,
+      initialStartTime: targetTime,
+    })
+  }
+
+  function handleExternalDrop(info: {
+    date: Date
+    allDay: boolean
+    draggedEl: HTMLElement
+  }) {
+    const eventId = info.draggedEl.dataset.eventId
+    if (!eventId) return
+
+    const droppedEvent = data.backlogEvents.find((item) => item.id === eventId)
+    if (!droppedEvent) return
+
+    openCoordinationForEvent(droppedEvent, info.date, info.allDay)
+  }
+
+  function handleCalendarEventClick(info: {
+    event: { extendedProps: Record<string, unknown> }
+  }) {
+    const kind = String(info.event.extendedProps.kind ?? '')
+    if (kind !== 'scheduled') return
+
+    const eventId = info.event.extendedProps.eventId
+    if (typeof eventId === 'string' && eventId.length > 0) {
+      setScheduledModalEventId(eventId)
+    }
+  }
+
+  function handleProposalCreated(created: CreatedProposalResult) {
+    setProposalSuccessMessage(
+      `Sugerencia «${created.title}» enviada para revisión. Aparecerá en la bandeja cuando un administrador la apruebe.`,
+    )
+  }
+
+  return (
+    <main className="agenda-app">
+      <header className="agenda-topbar">
+        <Link to="/" className="agenda-brand" aria-label="Volver al inicio">
+          <Brand />
+        </Link>
+
+        <div className="agenda-topbar__navigation">
+          <button type="button" className="agenda-today-button" onClick={() => {
+            selectMiniDate(santiagoDay(new Date()))
+          }}>Hoy</button>
+          <button type="button" className="agenda-icon-button" aria-label="Anterior" onClick={() => moveReferenceDate(-1)}>
+            <ChevronLeft size={18} />
+          </button>
+          <button type="button" className="agenda-icon-button" aria-label="Siguiente" onClick={() => moveReferenceDate(1)}>
+            <ChevronRight size={18} />
+          </button>
+          <h1>{monthTitle}</h1>
+        </div>
+
+        <div className="agenda-topbar__actions">
+          <div className="agenda-view-switch" role="group" aria-label="Vista del calendario">
+            {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={viewMode === mode ? 'is-active' : ''}
+                onClick={() => setViewMode(mode)}
+              >
+                {mode === 'month' ? 'Mes' : mode === 'week' ? 'Semana' : 'Día'}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="agenda-icon-button agenda-refresh"
+            onClick={() => void refreshData()}
+            disabled={refreshing}
+            title="Actualizar calendario"
+          >
+            <RefreshCw size={17} className={refreshing ? 'is-spinning' : ''} />
+          </button>
+          <Link to="/" className="agenda-back-link"><ArrowLeft size={15} /> Inicio</Link>
+        </div>
+      </header>
+
+      <nav className="agenda-mobile-nav" aria-label="Secciones del calendario">
+        <button type="button" aria-expanded={showMembers} aria-controls="calendar-sidebar"
+          onClick={() => { setShowMembers(!showMembers); setShowAvailability(false) }}><Users size={16} /> Grupo</button>
+        <a href="#calendar-activities"><Layers3 size={16} /> Actividades</a>
+        <button type="button" aria-expanded={showAvailability} aria-controls="calendar-availability"
+          onClick={() => { setShowAvailability(!showAvailability); setShowMembers(false) }}><Clock3 size={16} /> Disponibilidad</button>
+        <Link to="/" aria-label="Mi perfil"><UserRound size={16} /></Link>
+      </nav>
+
+      <div className="agenda-body">
+        <aside className={"agenda-sidebar" + (showMembers ? " is-open" : "")} id="calendar-sidebar">
+          <nav className="agenda-side-nav" aria-label="Navegación principal">
+            <a href="#calendar-main" aria-current="page"><CalendarDays size={16} /> Calendario</a>
+            <a href="#calendar-activities"><Layers3 size={16} /> Actividades</a>
+            <a href="#calendar-availability"><Clock3 size={16} /> Disponibilidad</a>
+            {profile.role === 'admin' && <Link to="/admin"><Settings2 size={16} /> Administración</Link>}
+          </nav>
+          <MiniCalendar
+            monthDate={miniMonth}
+            selectedDate={selectedDate}
+            onSelectDate={(date) => { selectMiniDate(date); setShowMembers(false) }}
+            onChangeMonth={(direction) => setMiniMonth((current) => current.add({ months: direction }))}
+          />
+
+          <section className="agenda-members">
+            <div className="agenda-section-heading">
+              <Users size={16} />
+              <strong>Miembros</strong>
+            </div>
+            <p className="agenda-muted">Filtrar disponibilidad</p>
+            {data.members.map((member) => {
+              const isVisible = !hiddenMemberIds.includes(member.id)
+              return (
+                <button
+                  type="button"
+                  key={member.id}
+                  className={`agenda-member-filter${isVisible ? '' : ' is-hidden'}`}
+                  onClick={() => toggleMember(member.id)}
+                  aria-pressed={isVisible}
+                >
+                  <MemberIdentity member={member} bar />
+                </button>
+              )
+            })}
+            {data.members.length === 0 && <p className="agenda-empty-small">No hay miembros activos.</p>}
+          </section>
+
+          <div className="agenda-sidebar-note">
+            <span className="agenda-legend-dot" /> Disponibilidad compartida
+          </div>
+        </aside>
+
+        <section className="agenda-calendar-area" id="calendar-main">
+          <div className="agenda-calendar-heading">
+            <div>
+              <h2>{viewMode === 'month' ? 'Vista mensual' : viewMode === 'week' ? 'Vista semanal' : 'Vista diaria'}</h2>
+            </div>
+            <span className="agenda-selected-date">{LONG_DATE_FORMAT.format(mySelectedDate)}</span>
+          </div>
+
+          {pageError && <div className="agenda-alert agenda-alert--error">{pageError}</div>}
+          {loadingData ? (
+            <div className="agenda-calendar-loading">Cargando disponibilidad y eventos...</div>
+          ) : (
+            <div className="agenda-calendar-frame">
+              {/* FullCalendar 7: vistas, zona horaria, selección de fechas y renderizado personalizado. */}
+              <FullCalendar
+                key={viewMode + "-" + referenceDate.toString()}
+                plugins={[classicTheme, dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                locale={spanishLocale}
+                initialView={viewMode === 'month' ? 'dayGridMonth' : viewMode === 'week' ? 'timeGridWeek' : 'timeGridDay'}
+                initialDate={referenceDate.toString()}
+                headerToolbar={false}
+                height="100%"
+                expandRows
+                firstDay={1}
+                fixedWeekCount={false}
+
+                dayCellClass={(info) => [
+                  'agenda-day', dateKey(info.date) === selectedDate && 'is-selected',
+                  info.isToday && 'is-today', info.isOther && 'is-outside',
+                ].filter(Boolean).join(' ')}
+                dayCellTopClass="agenda-day-top"
+                dayCellTopInnerClass="agenda-day-number"
+                dayLaneClass={(info) => [
+                  'agenda-day-lane', dateKey(info.date) === selectedDate && 'is-selected', info.isToday && 'is-today',
+                ].filter(Boolean).join(' ')}
+                dayHeaderClass={(info) => [
+                  'agenda-day-header',
+                  dateKey(info.date) === selectedDate && viewMode !== 'month' && 'is-selected',
+                  info.isToday && viewMode !== 'month' && 'is-today',
+                ].filter(Boolean).join(' ')}
+                rowEventClass="agenda-calendar-entry"
+
+                dayMaxEvents={3}
+                nowIndicator
+                selectable
+                selectMirror
+                selectOverlap={false}
+                droppable
+                timeZone={CALENDAR_TIME_ZONE}
+                slotMinTime="07:00:00"
+                slotMaxTime="24:00:00"
+                slotDuration="00:30:00"
+                slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+                eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+                events={calendarEvents}
+                dateClick={handleDateClick}
+                select={handleTimeSelection}
+                drop={handleExternalDrop}
+                eventClick={handleCalendarEventClick}
+                datesSet={(info) => {
+                  const next = { start: info.start.toISOString(), end: info.end.toISOString() }
+                  setVisibleRange((current) => current.start === next.start && current.end === next.end ? current : next)
+                }}
+                eventContent={(arg) => <CalendarEventContent event={arg.event} timeText={arg.timeText}
+                  availableMembers={availabilityByDay.get(arg.event.startStr)} />}
+                noEventsContent="No hay actividades en estas fechas."
+              />
+            </div>
+          )}
+        </section>
+
+        {/* Panel lateral derecho: alta/baja de disponibilidad y coincidencias del día. */}
+        <aside className={"agenda-availability-panel" + (showAvailability ? " is-open" : "")} id="calendar-availability">
+          <div className="agenda-panel-heading">
+            <span className="agenda-panel-icon"><Clock3 size={18} /></span>
+            <div>
+              <h2>Disponibilidad</h2>
+              <p>Define cuándo puedes</p>
+            </div>
+          </div>
+
+          <div className="agenda-selected-day-box">
+            <span>DÍA SELECCIONADO</span>
+            <strong>{LONG_DATE_FORMAT.format(mySelectedDate)}</strong>
+          </div>
+
+          <form className="agenda-availability-form" onSubmit={handleSaveAvailability}>
+            <label htmlFor="availability-date">Fecha</label>
+            <input
+              id="availability-date"
+              type="date"
+              min={today}
+              value={selectedDate}
+              onChange={(event) => {
+                if (!event.target.value) return
+                setSelectedDate(event.target.value)
+                setPanelError('')
+                setSuccessMessage('')
+              }}
+              required
+            />
+
+            <div className="agenda-time-fields">
+              <div>
+                <label htmlFor="availability-start">Desde</label>
+                <input
+                  id="availability-start"
+                  type="time"
+                  value={startTime}
+                  onChange={(event) => setStartTime(event.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="availability-end">Hasta</label>
+                <input
+                  id="availability-end"
+                  type="time"
+                  value={endTime}
+                  onChange={(event) => setEndTime(event.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <label htmlFor="availability-note">Nota (opcional)</label>
+            <input
+              id="availability-note"
+              type="text"
+              maxLength={500}
+              placeholder="Ej. Después del trabajo"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+
+            {panelError && <p className="agenda-inline-message agenda-inline-message--error">{panelError}</p>}
+            {successMessage && <p className="agenda-inline-message agenda-inline-message--success">{successMessage}</p>}
+
+            <button type="submit" className="agenda-primary-button" disabled={savingAvailability || selectedDayIsPast}>
+              {savingAvailability ? 'Guardando...' : 'Guardar disponibilidad'}
+            </button>
+          </form>
+
+          {selectedDayIsPast ? (
+            <p className="agenda-empty-small">La disponibilidad de este día ya pasó.</p>
+          ) : (
+            <>
+              <div className="agenda-my-slots">
+                <div className="agenda-section-heading">
+                  <CalendarDays size={15} />
+                  <strong>Mis horarios</strong>
+                </div>
+                {mySelectedDaySlots.length === 0 ? (
+                  <p className="agenda-empty-small">Todavía no has registrado disponibilidad para este día.</p>
+                ) : (
+                  mySelectedDaySlots.map((slot) => (
+                    <div className="agenda-slot-row" key={slot.id}>
+                      <div>
+                        <strong>{localTime(new Date(slot.starts_at))} – {localTime(new Date(slot.ends_at))}</strong>
+                        {slot.note && <span>{slot.note}</span>}
+                      </div>
+                      <button type="button" onClick={() => void handleDeleteAvailability(slot)} title="Eliminar horario" aria-label="Eliminar horario">
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+
+              <details className="agenda-my-slots agenda-availability-toggle" open>
+                <summary className="agenda-section-heading">
+                  <Users size={15} />
+                  <strong>Horarios del grupo</strong>
+                  <ChevronDown className="agenda-availability-toggle__chevron" size={15} />
+                </summary>
+                {groupDaySlots.length === 0 ? (
+                  <p className="agenda-empty-small">Aún no hay horarios del grupo para este día.</p>
+                ) : (
+                  <ul className="member-responses">
+                    {groupDaySlots.map((slot) => {
+                      const member = membersById.get(slot.user_id)
+                      return member && (
+                        <li key={slot.id}>
+                          <MemberIdentity member={member} bar
+                            status={localTime(new Date(slot.starts_at)) + ' – ' + localTime(new Date(slot.ends_at))} />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </details>
+              <details className="agenda-overlaps agenda-availability-toggle" open>
+                <summary className="agenda-section-heading">
+                  <Users size={15} />
+                  <strong>Coincidencias del día</strong>
+                  <span className="agenda-overlaps__count">
+                    {availabilityOverlaps.length}
+                  </span>
+                  <ChevronDown className="agenda-availability-toggle__chevron" size={15} />
+                </summary>
+
+                {availabilityOverlaps.length === 0 ? (
+                  <p className="agenda-empty-small">
+                    Cuando al menos dos miembros coincidan en un horario,
+                    aparecerán aquí.
+                  </p>
+                ) : (
+                  <div className="agenda-overlaps__list">
+                    {availabilityOverlaps.map((overlap) => {
+                      const matchedMembers = overlap.userIds
+                        .map(id => membersById.get(id))
+                        .filter(
+                          (member): member is CalendarMember => member !== undefined
+                        )
+
+                      return (
+                        <div
+                          className="agenda-overlap"
+                          key={`${overlap.start.toISOString()}-${overlap.userIds.join('-')}`}
+                        >
+                          <div className="agenda-overlap__heading">
+                            <strong>
+                              {localTime(overlap.start)} – {localTime(overlap.end)}
+                            </strong>
+                            <span>
+                              {matchedMembers.length} disponibles
+                            </span>
+                          </div>
+
+                          <div className="agenda-overlap__members">
+                            {matchedMembers.map(member => (
+                              <div
+                                className="agenda-overlap__member"
+                                key={member.id}
+                                title={member.display_name}
+                              >
+                                <MemberIdentity member={member} status="Disponible" bar />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </details>
+            </>
+          )}
+        </aside>
+      </div>
+
+      {/* Bandeja inferior: eventos aprobados que aún no tienen fecha definitiva. */}
+      <section className="agenda-pending-tray" ref={pendingTrayRef} id="calendar-activities">
+        <div className="agenda-pending-heading">
+          <div>
+            <h2>Pendientes por programar</h2>
+            <p>
+              Arrastra una tarjeta al calendario o pulsa «Programar» para proponer fechas y votar.
+            </p>
+          </div>
+          <div className="agenda-pending-heading__actions">
+            <span className="agenda-pending-count">
+              {data.backlogEvents.length}{' '}
+              {data.backlogEvents.length === 1 ? 'actividad' : 'actividades'}
+            </span>
+            <button
+              type="button"
+              className="agenda-suggest-button"
+              onClick={() => {
+                setProposalSuccessMessage('')
+                setProposalModalOpen(true)
+              }}
+            >
+              <Plus size={16} />
+              Añadir sugerencia
+            </button>
+          </div>
+        </div>
+
+        {proposalSuccessMessage && (
+          <div className="agenda-tray-feedback" role="status">
+            <span>{proposalSuccessMessage}</span>
+            <button
+              type="button"
+              className="agenda-icon-button"
+              onClick={() => setProposalSuccessMessage('')}
+              aria-label="Cerrar aviso"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
+        {data.backlogEvents.length === 0 ? (
+          <div className="agenda-pending-empty">
+            <CalendarDays size={20} />
+            <span>
+              Todavía no hay propuestas aprobadas. Usa «Añadir sugerencia» para
+              proponer una actividad al grupo.
+            </span>
+          </div>
+        ) : (
+          <div className="agenda-pending-list">
+            {data.backlogEvents.map((event: BacklogEvent) => (
+              <BacklogEventCard
+                key={event.id}
+                event={event}
+                creator={event.created_by ? membersById.get(event.created_by) : undefined}
+                currentUserId={user.id}
+                onAction={() => openCoordinationForEvent(event)}
+              />
+            ))}
+          </div>
+        )}
+        {data.watchedMovies.length > 0 && (
+          <section className="agenda-movie-history" aria-labelledby="watched-movies-title">
+            <h2 id="watched-movies-title">Películas vistas</h2>
+            <div className="agenda-pending-list">
+              {data.watchedMovies.map((movie) => (
+                <BacklogEventCard key={movie.id} event={movie} currentUserId={user.id}
+                  creator={movie.created_by ? membersById.get(movie.created_by) : undefined}
+                  onAction={() => setScheduledModalEventId(movie.id)} />
+              ))}
+            </div>
+          </section>
+        )}
+      </section>
+
+      <ProposalModal
+        open={proposalModalOpen}
+        onClose={() => setProposalModalOpen(false)}
+        onCreated={handleProposalCreated}
+      />
+
+      {activeCoordEvent && (
+        <CoordinationModal
+          key={`${activeCoordEvent.id}-${coordTarget?.initialDate ?? ''}-${coordTarget?.initialStartTime ?? ''}`}
+          event={activeCoordEvent}
+          initialDate={coordTarget?.initialDate ?? selectedDate}
+          initialStartTime={coordTarget?.initialStartTime ?? null}
+          membersById={membersById}
+          availability={data.availability}
+          currentUserId={user.id}
+          isAdmin={profile.role === 'admin'}
+          onClose={() => setCoordTarget(null)}
+          onForcedDate={(iso) => selectMiniDate(santiagoDay(new Date(iso)))}
+          onChanged={async (feedbackMessage) => {
+            if (feedbackMessage) {
+              setProposalSuccessMessage(feedbackMessage)
+            }
+            await refreshData()
+          }}
+        />
+      )}
+
+      {activeScheduledEvent && (
+        <ScheduledEventModal
+          key={activeScheduledEvent.id}
+          event={activeScheduledEvent}
+          membersById={membersById}
+          currentUserId={user.id}
+          isAdmin={profile.role === 'admin'}
+          onPublished={refreshData}
+          onClose={() => setScheduledModalEventId(null)}
+        />
+      )}
+    </main>
+  )
+}
