@@ -111,8 +111,14 @@ export async function createProposal(
     )
   }
 
-  const episodeNumber = hasEpisodes(input.category) ? input.episode_number : null
-  const episodeTotal = hasEpisodes(input.category) ? input.episode_total : null
+  const episodic = hasEpisodes(input.category)
+  const seasonNumber = episodic ? input.season_number : null
+  const episodeNumber = episodic ? input.episode_number : null
+  const episodeTotal = episodic ? input.episode_total : null
+  if (seasonNumber !== null &&
+      (!Number.isInteger(seasonNumber) || seasonNumber < 1 || seasonNumber > MAX_EPISODE_NUMBER)) {
+    throw new Error('Ingresa un número de temporada entero y mayor que cero.')
+  }
   if (episodeNumber !== null &&
       (!Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > MAX_EPISODE_NUMBER)) {
     throw new Error('Ingresa un número de capítulo entero y mayor que cero.')
@@ -147,6 +153,7 @@ export async function createProposal(
       title,
       description,
       category: input.category,
+      season_number: seasonNumber,
       episode_number: episodeNumber,
       episode_total: episodeTotal,
       external_url: urlCheck.normalized,

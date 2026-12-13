@@ -3,24 +3,37 @@ import type { CatalogItem } from '../_shared/catalog-types.ts'
 import { gameProvider } from './gameProvider.ts'
 import { movieProvider } from './movieProvider.ts'
 
-const providers = { tmdb: movieProvider, steam: gameProvider }
+import { createTvProvider } from './tvProvider.ts'
+
+const providers = {
+  movie: movieProvider,
+  series: createTvProvider(false),
+  anime: createTvProvider(true),
+  game: gameProvider,
+}
 const cache = new Map<string, { result: CatalogItem | CatalogItem[]; expires: number }>()
 
 Deno.serve(memberEndpoint(async (body) => {
-  const { provider, action, value } = body
+  const { provider, kind, action, value } = body
   if ((provider !== 'tmdb' && provider !== 'steam') || typeof value !== 'string') {
     throw new RequestError('Solicitud de catálogo no válida.', 400)
   }
+  if (kind !== undefined && (provider === 'tmdb'
+    ? kind !== 'movie' && kind !== 'series' && kind !== 'anime'
+    : kind !== 'game')) {
+    throw new RequestError('Categoría de catálogo no válida.', 400)
+  }
+  const catalog = provider === 'steam' ? 'game' : kind === 'series' || kind === 'anime' ? kind : 'movie'
   const term = value.trim()
   if (action === 'search' ? term.length < 2 || term.length > 100 : action !== 'details' || !/^\d{1,12}$/.test(term)) {
     throw new RequestError('Consulta de catálogo no válida.', 400)
   }
 
-  const key = JSON.stringify([provider, action, term.toLowerCase()])
+  const key = JSON.stringify([catalog, action, term.toLowerCase()])
   const existing = cache.get(key)
   if (existing && existing.expires > Date.now()) return existing.result
 
-  const adapter = providers[provider]
+  const adapter = providers[catalog]
   const result = action === 'search' ? await adapter.search(term) : await adapter.details(term)
   if (cache.size >= 128 && !cache.has(key)) {
     const oldest = cache.keys().next().value

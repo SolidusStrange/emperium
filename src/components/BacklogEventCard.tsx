@@ -162,11 +162,12 @@ export default function BacklogEventCard({
               target="_blank"
               rel="noopener noreferrer"
               className="agenda-pending-card__link"
+              aria-label="Abrir enlace externo de referencia"
               title="Abrir enlace externo de referencia"
               onMouseDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
             >
-              Enlace <ExternalLink size={11} />
+              <ExternalLink size={15} aria-hidden="true" />
             </a>
           )}
         </div>

@@ -7,7 +7,7 @@ Emperium es una agenda privada para grupos de amigos. Sirve para proponer qué v
 ## Qué se puede hacer
 
 - **Compartir disponibilidad.** Cada miembro registra sus bloques en horario de Santiago. El calendario muestra un avatar por persona y día. Los horarios y las coincidencias se consultan en el panel lateral. La disponibilidad de los días anteriores se oculta de la vista.
-- **Proponer actividades.** Las películas y los videojuegos se pueden buscar en TMDB y Steam. Los datos rellenan un formulario editable que también admite carga manual y una portada propia. Las sugerencias se publican en la bandeja en cuanto se guardan.
+- **Proponer actividades.** Las películas, las series y el anime se pueden buscar en TMDB. Los videojuegos se buscan en Steam. Las series y el anime admiten temporada y capítulo opcionales. Los datos rellenan un formulario editable que también admite carga manual y una portada propia. Las sugerencias se publican en la bandeja en cuanto se guardan.
 - **Acordar una fecha.** Cualquier miembro activo puede arrastrar una sugerencia al día deseado, elegir una fecha desde **Programar** o retirar una sugerencia de la bandeja. Al abrir una votación, cada fecha propuesta aparece en amarillo. Todos los miembros activos pueden votar y la fecha más votada se elige sin exigir un mínimo de participación. La programación directa sigue disponible.
 - **Consultar el historial.** Las actividades programadas entran al historial al terminar. En **Actividades realizadas**, cada miembro puede dar una nota del 1 al 10 y ver el promedio y las notas del grupo. Los administradores también pueden registrar funciones de cine que ya pasaron. Si está configurado el bot de Discord, se puede publicar una actividad programada y actualizar su mensaje.
 - **Gestionar una comunidad privada.** Las cuentas se crean desde Administración. Los miembros habilitados cambian su contraseña temporal al ingresar y pueden recortar y ampliar su avatar desde el perfil.
@@ -73,7 +73,7 @@ Esta copia contiene las migraciones **007 a 014**. Para empezar desde una base v
 
 ### Funciones e integraciones
 
-Despliega las funciones desde la raíz del proyecto con Supabase CLI. La función `catalog` atiende tanto películas como videojuegos.
+Despliega las funciones desde la raíz del proyecto con Supabase CLI. La función `catalog` consulta TMDB para películas, series y anime, y Steam para videojuegos.
 
 ```powershell
 supabase functions deploy admin-users --project-ref TU_PROJECT_REF
@@ -85,7 +85,7 @@ Guarda los secretos en **Supabase → Edge Functions → Secrets**. Las dos vari
 
 | Secreto | Qué habilita |
 | --- | --- |
-| `TMDB_READ_TOKEN` | Búsqueda de películas por título o ID de IMDb mediante el **API Read Access Token** de TMDB. |
+| `TMDB_READ_TOKEN` | Búsqueda de películas, series y anime por título o ID de IMDb mediante el **API Read Access Token** de TMDB. |
 | `DISCORD_BOT_TOKEN` | Autenticación del bot que publica o edita el mensaje. |
 | `DISCORD_CHANNEL_ID` | Canal predeterminado de la primera publicación. |
 

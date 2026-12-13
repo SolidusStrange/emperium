@@ -64,10 +64,12 @@ export default function ProposalModal({
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState<EventCategory>('movie')
+  const [seasonNumber, setSeasonNumber] = useState('')
   const [episodeNumber, setEpisodeNumber] = useState('')
   const [episodeTotal, setEpisodeTotal] = useState('')
   const episodesEnabled = hasEpisodes(category)
   const episodes = {
+    season_number: episodesEnabled && seasonNumber ? Number(seasonNumber) : null,
     episode_number: episodesEnabled && episodeNumber ? Number(episodeNumber) : null,
     episode_total: episodesEnabled && episodeTotal ? Number(episodeTotal) : null,
   }
@@ -94,6 +96,7 @@ export default function ProposalModal({
     setTitle('')
     setDescription('')
     setCategory('movie')
+    setSeasonNumber('')
     setEpisodeNumber('')
     setEpisodeTotal('')
     setCatalogItem(null)
@@ -136,7 +139,7 @@ export default function ProposalModal({
   if (!open) return null
 
   const isBusy = submitting || processingImage
-  const catalogProvider = category === 'movie' ? 'tmdb' : category === 'game' ? 'steam' : null
+  const catalogKind = category === 'movie' || category === 'game' || episodesEnabled ? category : null
   const catalogImage = useCatalogImage ? catalogItem?.imageUrl : undefined
   const displayImage = previewUrl ?? catalogImage
 
@@ -319,8 +322,8 @@ export default function ProposalModal({
             </div>
           </div>
 
-          {catalogProvider && (
-            <CatalogPicker key={catalogProvider} provider={catalogProvider} selection={catalogItem}
+          {catalogKind && (
+            <CatalogPicker key={catalogKind} kind={catalogKind} selection={catalogItem}
               disabled={isBusy} onSelect={applyCatalogItem} onClear={() => setCatalogItem(null)} />
           )}
 
@@ -345,7 +348,12 @@ export default function ProposalModal({
           </div>
 
           {episodesEnabled && (
-            <div className="agenda-time-fields">
+            <div className="agenda-time-fields agenda-episode-fields">
+              <div className="agenda-modal__field">
+                <label htmlFor="proposal-season">Temporada (opcional)</label>
+                <input id="proposal-season" type="number" min={1} max={MAX_EPISODE_NUMBER} step={1}
+                  value={seasonNumber} onChange={(event) => setSeasonNumber(event.target.value)} disabled={isBusy} />
+              </div>
               <div className="agenda-modal__field">
                 <label htmlFor="proposal-episode">Capítulo (opcional)</label>
                 <input id="proposal-episode" type="number" min={1} max={MAX_EPISODE_NUMBER} step={1}

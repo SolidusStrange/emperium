@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
-import type { CatalogItem, CatalogProvider } from '../../supabase/functions/_shared/catalog-types'
+import type { CatalogItem, CatalogKind } from '../../supabase/functions/_shared/catalog-types'
+import { categoryLabel } from '../lib/eventHelpers'
 import { loadCatalogItem, searchCatalog } from '../services/catalogService'
 
 function CatalogFacts({ item }: { item: CatalogItem }) {
@@ -12,8 +13,8 @@ function CatalogFacts({ item }: { item: CatalogItem }) {
   return facts.length > 0 && <small>{facts.join(' · ')}</small>
 }
 
-export default function CatalogPicker({ provider, disabled, selection, onSelect, onClear }: {
-  provider: CatalogProvider
+export default function CatalogPicker({ kind, disabled, selection, onSelect, onClear }: {
+  kind: CatalogKind
   disabled: boolean
   selection: CatalogItem | null
   onSelect: (item: CatalogItem) => void
@@ -33,7 +34,7 @@ export default function CatalogPicker({ provider, disabled, selection, onSelect,
     let active = true
     const timeout = window.setTimeout(async () => {
       try {
-        const items = await searchCatalog(provider, term)
+        const items = await searchCatalog(kind, term)
         if (active) setResult({ query: term, items })
       } catch (error) {
         if (active) setResult({ query: term, error: error instanceof Error ? error.message : 'No se pudo buscar.' })
@@ -43,7 +44,7 @@ export default function CatalogPicker({ provider, disabled, selection, onSelect,
       active = false
       clearTimeout(timeout)
     }
-  }, [enabled, provider, term])
+  }, [enabled, kind, term])
 
   useEffect(() => () => { request.current++ }, [])
 
@@ -63,7 +64,7 @@ export default function CatalogPicker({ provider, disabled, selection, onSelect,
     const id = ++request.current
     setDetails({ id: item.externalId, pending: true })
     try {
-      const full = await loadCatalogItem(provider, item.externalId)
+      const full = await loadCatalogItem(kind, item.externalId)
       if (id !== request.current) return
       const resolved = { ...full, imageUrl: full.imageUrl ?? item.imageUrl, description: full.description ?? item.description }
       if (previewOnly) {
@@ -81,7 +82,8 @@ export default function CatalogPicker({ provider, disabled, selection, onSelect,
 
   const items = result?.query === term ? result.items : undefined
   const message = result?.query !== term ? 'Buscando…' : result.error ?? (items?.length ? '' : 'No encontramos coincidencias.')
-  const label = provider === 'tmdb' ? 'Buscar película' : 'Buscar videojuego'
+  const label = 'Buscar ' + categoryLabel(kind).toLocaleLowerCase('es')
+  const placeholder = kind === 'game' ? 'Nombre del videojuego en Steam' : 'Título o ID de IMDb'
 
   return (
     <section className="agenda-modal__field agenda-catalog">
@@ -98,7 +100,7 @@ export default function CatalogPicker({ provider, disabled, selection, onSelect,
         <>
           <input
             id={fieldId} type="search" maxLength={100} value={query} disabled={disabled}
-            placeholder={provider === 'tmdb' ? 'Nombre de la película o IMDb ID' : 'Nombre del videojuego en Steam'}
+            placeholder={placeholder}
             onChange={(event) => {
               request.current++
               setDetails(undefined)
@@ -111,7 +113,7 @@ export default function CatalogPicker({ provider, disabled, selection, onSelect,
           {enabled && details?.error && <p className="agenda-inline-message agenda-inline-message--error" role="alert">{details.error} Puedes completar la propuesta manualmente.</p>}
           {enabled && details?.pending && <p className="agenda-empty-small" role="status">Cargando detalles…</p>}
           {enabled && items && items.length > 0 && (
-            <ul className={`agenda-catalog__results is-${provider}`}>
+            <ul className={kind === 'game' ? 'agenda-catalog__results is-steam' : 'agenda-catalog__results'}>
               {items.map((item) => (
                 <li key={item.externalId}>
                   <button type="button" onClick={() => void choose(item)} disabled={disabled || details?.pending}>
@@ -120,7 +122,7 @@ export default function CatalogPicker({ provider, disabled, selection, onSelect,
                       {item.description && <span className="agenda-catalog__description">{item.description}</span>}
                     </span>
                   </button>
-                  {provider === 'steam' && (preview?.externalId === item.externalId ? (
+                  {kind === 'game' && (preview?.externalId === item.externalId ? (
                     <div className="agenda-catalog__facts">
                       <CatalogFacts item={preview} />
                       {preview.description && <p>{preview.description}</p>}

@@ -1,6 +1,5 @@
-import { RequestError } from '../_shared/member.ts'
 import type { CatalogItem } from '../_shared/catalog-types.ts'
-import { providerJson } from './provider-http.ts'
+import { tmdb, tmdbImage } from './tmdb.ts'
 
 interface Movie {
   id: number
@@ -15,10 +14,6 @@ interface Movie {
   imdb_id?: string
 }
 
-function image(path: string | undefined, size: string) {
-  return path && /^\/[\w.-]+$/.test(path) ? `https://image.tmdb.org/t/p/${size}${path}` : undefined
-}
-
 function normalize(movie: Movie): CatalogItem {
   return {
     provider: 'tmdb',
@@ -27,21 +22,13 @@ function normalize(movie: Movie): CatalogItem {
     originalTitle: movie.original_title || undefined,
     description: movie.overview || undefined,
     releaseDate: movie.release_date || undefined,
-    imageUrl: image(movie.poster_path, 'w500'),
-    backdropUrl: image(movie.backdrop_path, 'w780'),
+    imageUrl: tmdbImage(movie.poster_path, 'w500'),
+    backdropUrl: tmdbImage(movie.backdrop_path, 'w780'),
     genres: movie.genres?.map(({ name }) => name),
     runtime: movie.runtime || undefined,
     imdbId: movie.imdb_id || undefined,
     externalUrl: `https://www.themoviedb.org/movie/${movie.id}`,
   }
-}
-
-async function tmdb<T>(path: string, params: Record<string, string> = {}) {
-  const token = Deno.env.get('TMDB_READ_TOKEN')
-  if (!token) throw new RequestError('La búsqueda de películas todavía requiere configurar TMDB.', 503)
-  const url = new URL(`https://api.themoviedb.org/3/${path}`)
-  url.search = new URLSearchParams({ language: 'es-CL', ...params }).toString()
-  return await providerJson<T>(url, { Authorization: `Bearer ${token}`, Accept: 'application/json' })
 }
 
 export const movieProvider = {

@@ -991,6 +991,7 @@
   margin-top: auto;
   padding-top: 4px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1018,18 +1019,17 @@
 }
 
 .agenda-pending-card__link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-control);
   color: var(--agenda-accent-soft);
-  font-size: 10px;
-  font-weight: 650;
-  text-decoration: none;
-  white-space: nowrap;
 }
 
 .agenda-pending-card__link:hover {
-  text-decoration: underline;
+  background: var(--agenda-selection);
 }
 
 /* =====================================================================
@@ -1155,6 +1155,10 @@
 
 .agenda-activity-filters { margin-bottom: var(--space-md); }
 .agenda-episode-detail { color: var(--agenda-muted); margin: 4px 0; }
+.agenda-episode-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 450px) {
+  .agenda-episode-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .agenda-category-chip {
   min-height: 34px;

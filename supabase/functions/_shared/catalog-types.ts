@@ -1,4 +1,5 @@
 export type CatalogProvider = 'tmdb' | 'steam'
+export type CatalogKind = 'movie' | 'series' | 'anime' | 'game'
 
 export interface CatalogMetadata {
   provider: CatalogProvider

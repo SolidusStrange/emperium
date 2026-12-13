@@ -85,6 +85,7 @@ export interface EventCatalogFields {
 }
 
 export interface EventEpisodeFields {
+  season_number: number | null
   episode_number: number | null
   episode_total: number | null
 }

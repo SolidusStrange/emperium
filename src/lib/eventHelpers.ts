@@ -52,13 +52,17 @@ export function categoryLabel(category: EventCategory): string {
   return labels[category]
 }
 
-export function hasEpisodes(category: EventCategory): boolean {
+export function hasEpisodes(category: EventCategory): category is 'series' | 'anime' {
   return category === 'series' || category === 'anime'
 }
 
-export function episodeLabel({ episode_number, episode_total }: EventEpisodeFields): string | null {
-  if (episode_number == null) return null
-  return episode_total == null ? `Capítulo ${episode_number}` : `Capítulo ${episode_number} de ${episode_total}`
+export function episodeLabel({ season_number, episode_number, episode_total }: EventEpisodeFields): string | null {
+  const parts: string[] = []
+  if (season_number != null) parts.push(`Temporada ${season_number}`)
+  if (episode_number != null) {
+    parts.push(episode_total == null ? `Capítulo ${episode_number}` : `Capítulo ${episode_number} de ${episode_total}`)
+  }
+  return parts.join(' · ') || null
 }
 
 export function coordinationLabel(
