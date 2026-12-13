@@ -24,6 +24,9 @@ import type { CatalogItem } from '../../supabase/functions/_shared/catalog-types
 import {
   EVENT_CATEGORY_OPTIONS,
   categoryLabel,
+  episodeLabel,
+  hasEpisodes,
+  MAX_EPISODE_NUMBER,
   PROPOSAL_DESCRIPTION_MAX_LENGTH,
   PROPOSAL_DESCRIPTION_MIN_LENGTH,
   PROPOSAL_TITLE_MAX_LENGTH,
@@ -61,6 +64,14 @@ export default function ProposalModal({
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState<EventCategory>('movie')
+  const [episodeNumber, setEpisodeNumber] = useState('')
+  const [episodeTotal, setEpisodeTotal] = useState('')
+  const episodesEnabled = hasEpisodes(category)
+  const episodes = {
+    episode_number: episodesEnabled && episodeNumber ? Number(episodeNumber) : null,
+    episode_total: episodesEnabled && episodeTotal ? Number(episodeTotal) : null,
+  }
+  const episode = episodeLabel(episodes)
   const [catalogItem, setCatalogItem] = useState<CatalogItem | null>(null)
   const [useCatalogImage, setUseCatalogImage] = useState(true)
   const [externalUrl, setExternalUrl] = useState('')
@@ -83,6 +94,8 @@ export default function ProposalModal({
     setTitle('')
     setDescription('')
     setCategory('movie')
+    setEpisodeNumber('')
+    setEpisodeTotal('')
     setCatalogItem(null)
     setUseCatalogImage(true)
     setExternalUrl('')
@@ -220,6 +233,7 @@ export default function ProposalModal({
         title: cleanTitle,
         description: cleanDescription,
         category,
+        ...episodes,
         externalUrl: urlValidation.normalized ?? '',
         coverImage,
         catalogItem,
@@ -330,6 +344,23 @@ export default function ProposalModal({
             />
           </div>
 
+          {episodesEnabled && (
+            <div className="agenda-time-fields">
+              <div className="agenda-modal__field">
+                <label htmlFor="proposal-episode">Capítulo (opcional)</label>
+                <input id="proposal-episode" type="number" min={1} max={MAX_EPISODE_NUMBER} step={1}
+                  value={episodeNumber} onChange={(event) => setEpisodeNumber(event.target.value)}
+                  required={episodeTotal !== ''} disabled={isBusy} />
+              </div>
+              <div className="agenda-modal__field">
+                <label htmlFor="proposal-episode-total">Total de capítulos (opcional)</label>
+                <input id="proposal-episode-total" type="number" min={Number(episodeNumber) || 1}
+                  max={MAX_EPISODE_NUMBER} step={1} value={episodeTotal}
+                  onChange={(event) => setEpisodeTotal(event.target.value)} disabled={isBusy} />
+              </div>
+            </div>
+          )}
+
           <div className="agenda-modal__field">
             <div className="agenda-modal__label-row">
               <label htmlFor="proposal-description">Descripción *</label>
@@ -434,7 +465,7 @@ export default function ProposalModal({
           <article className="agenda-proposal-preview" aria-label="Vista previa de la tarjeta">
             {displayImage ? <img src={displayImage} alt="" /> : <div><CategoryIcon category={category} size={24} /></div>}
             <div>
-              <small>Vista previa · {categoryLabel(category)}</small>
+              <small>Vista previa · {categoryLabel(category)}{episode && ' · ' + episode}</small>
               <strong>{title.trim() || 'Título de la actividad'}</strong>
               {description.trim() && <p>{description.trim()}</p>}
             </div>

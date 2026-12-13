@@ -1153,6 +1153,9 @@
   gap: 7px;
 }
 
+.agenda-activity-filters { margin-bottom: var(--space-md); }
+.agenda-episode-detail { color: var(--agenda-muted); margin: 4px 0; }
+
 .agenda-category-chip {
   min-height: 34px;
   padding: 0 11px;

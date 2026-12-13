@@ -28,7 +28,7 @@ export interface AvailabilitySlot {
   updated_at: string
 }
 
-export type EventCategory = 'movie' | 'game' | 'outing' | 'meal' | 'other'
+export type EventCategory = 'movie' | 'series' | 'anime' | 'game' | 'outing' | 'meal' | 'other'
 
 export type EventStatus =
   | 'pending_approval'
@@ -84,7 +84,12 @@ export interface EventCatalogFields {
   catalog_image_url: string | null
 }
 
-export interface ScheduledEvent extends EventCatalogFields {
+export interface EventEpisodeFields {
+  episode_number: number | null
+  episode_total: number | null
+}
+
+export interface ScheduledEvent extends EventCatalogFields, EventEpisodeFields {
   id: string
   status: 'approved' | 'completed'
   title: string
@@ -116,7 +121,7 @@ export type OpenVotingDate = Pick<EventDateOption, 'id' | 'event_id' | 'starts_a
 }
 
 // Evento aprobado que todavía no tiene fecha definitiva; aparece en la bandeja inferior.
-export interface BacklogEvent extends EventCatalogFields {
+export interface BacklogEvent extends EventCatalogFields, EventEpisodeFields {
   id: string
   title: string
   description: string | null

@@ -23,6 +23,7 @@ import { invokeMemberFunction } from '../services/edgeService'
 import CategoryIcon from './CategoryIcon'
 import {
   categoryLabel,
+  episodeLabel,
   ATTENDANCE_LABEL,
   DATE_VOTE_LABEL,
   formatSantiagoOptionRange,
@@ -137,6 +138,7 @@ export default function ScheduledEventModal({
   }, [busy, onClose])
 
   const currentEvent = event
+  const episode = episodeLabel(currentEvent)
   const creator = currentEvent.created_by ? membersById.get(currentEvent.created_by) : undefined
   const watched = currentEvent.status === 'completed'
   const canChangeWatched = isAdmin && currentEvent.category === 'movie'
@@ -243,6 +245,7 @@ export default function ScheduledEventModal({
                 {completed ? 'ACTIVIDAD REALIZADA' : 'EVENTO PROGRAMADO · ' + categoryLabel(currentEvent.category).toUpperCase()}
               </p>
               <h2 id={titleId}>{currentEvent.title}</h2>
+              {episode && <p className="agenda-episode-detail">{episode}</p>}
               <div className="agenda-coord-hero__meta">
                 <span className="agenda-coord-pill is-confirmed">
                   <CalendarCheck2 size={11} />{' '}

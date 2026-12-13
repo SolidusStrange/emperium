@@ -5,6 +5,8 @@
  */
 
 import {
+  hasEpisodes,
+  MAX_EPISODE_NUMBER,
   PROPOSAL_DESCRIPTION_MAX_LENGTH,
   PROPOSAL_DESCRIPTION_MIN_LENGTH,
   PROPOSAL_TITLE_MAX_LENGTH,
@@ -13,12 +15,12 @@ import {
 import type { ProcessedCoverImage } from '../lib/imageProcessing'
 import { supabase } from '../lib/supabase'
 import { isCatalogImage, type CatalogItem, type CatalogMetadata } from '../../supabase/functions/_shared/catalog-types'
-import type { EventCategory } from '../types/calendar'
+import type { EventCategory, EventEpisodeFields } from '../types/calendar'
 
 export const EVENT_COVERS_BUCKET = 'event-covers'
 const SIGNED_URL_TTL_SECONDS = 3600
 
-export interface CreateProposalInput {
+export interface CreateProposalInput extends EventEpisodeFields {
   title: string
   description: string
   category: EventCategory
@@ -109,6 +111,17 @@ export async function createProposal(
     )
   }
 
+  const episodeNumber = hasEpisodes(input.category) ? input.episode_number : null
+  const episodeTotal = hasEpisodes(input.category) ? input.episode_total : null
+  if (episodeNumber !== null &&
+      (!Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > MAX_EPISODE_NUMBER)) {
+    throw new Error('Ingresa un número de capítulo entero y mayor que cero.')
+  }
+  if (episodeTotal !== null &&
+      (episodeNumber === null || !Number.isInteger(episodeTotal) || episodeTotal < episodeNumber || episodeTotal > MAX_EPISODE_NUMBER)) {
+    throw new Error('Ingresa un capítulo y un total igual o mayor a ese capítulo.')
+  }
+
   const urlCheck = validateExternalUrl(input.externalUrl)
   if (!urlCheck.valid) {
     throw new Error(urlCheck.error ?? 'El enlace externo no es válido.')
@@ -134,6 +147,8 @@ export async function createProposal(
       title,
       description,
       category: input.category,
+      episode_number: episodeNumber,
+      episode_total: episodeTotal,
       external_url: urlCheck.normalized,
       cover_path: null,
       ...(catalog && {

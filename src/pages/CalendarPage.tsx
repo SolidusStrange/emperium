@@ -39,10 +39,14 @@ import {
 } from 'lucide-react'
 
 import MemberIdentity, { MemberAvatar } from '../components/MemberIdentity'
-import { CALENDAR_TIME_ZONE, DATE_VOTE_LABEL, santiagoDateTimeToIso, santiagoDay, santiagoDayStart } from '../lib/eventHelpers'
+import {
+  CALENDAR_TIME_ZONE, DATE_VOTE_LABEL, EVENT_CATEGORY_OPTIONS, episodeLabel,
+  santiagoDateTimeToIso, santiagoDay, santiagoDayStart,
+} from '../lib/eventHelpers'
 import Brand from '../components/Brand'
 import ActivityRatingModal from '../components/ActivityRatingModal'
 import BacklogEventCard from '../components/BacklogEventCard'
+import CategoryIcon from '../components/CategoryIcon'
 import CoordinationModal from '../components/CoordinationModal'
 import ProposalModal from '../components/ProposalModal'
 import ScheduleProposalModal from '../components/ScheduleProposalModal'
@@ -60,6 +64,7 @@ import type {
   BacklogEvent,
   CalendarData,
   CalendarMember,
+  EventCategory,
   OpenVotingDate,
   ScheduledEvent,
 } from '../types/calendar'
@@ -315,6 +320,7 @@ function CalendarEventContent(arg: {
 export default function CalendarPage() {
   const { user, profile, loading: authLoading } = useAuth()
   const [viewMode, setViewMode] = useState<ViewMode>('month')
+  const [activityCategory, setActivityCategory] = useState<EventCategory | 'all'>('all')
   const [suggestionBoxOpen, setSuggestionBoxOpen] = useState(false)
   const [today, setToday] = useState(() => dateKey(new Date()))
   const [referenceDate, setReferenceDate] = useState(() => santiagoDay(new Date()))
@@ -475,13 +481,15 @@ export default function CalendarPage() {
       extendedProps: { kind: 'availability' },
     }))
 
+    const titleWithEpisode = (event: BacklogEvent | ScheduledEvent) =>
+      [event.title, episodeLabel(event)].filter(Boolean).join(' · ')
     const completedIds = new Set(data.completedActivities.map((event) => event.id))
     const pendingById = new Map(data.backlogEvents.map((event) => [event.id, event]))
     const votingEvents: CalendarEventItem[] = data.votingDates.flatMap((date) => {
       const proposal = pendingById.get(date.event_id)
       if (!proposal) return []
       return [{
-        id: 'vote-' + date.id, title: proposal.title, start: date.starts_at, end: date.ends_at,
+        id: 'vote-' + date.id, title: titleWithEpisode(proposal), start: date.starts_at, end: date.ends_at,
         backgroundColor: 'var(--agenda-warning-bg)', borderColor: 'var(--agenda-warning)',
         textColor: 'var(--agenda-warning)', display: 'block', interactive: true,
         extendedProps: { kind: 'voting', eventId: proposal.id, optionId: date.id, startsAt: date.starts_at, votes: date.votes },
@@ -489,7 +497,7 @@ export default function CalendarPage() {
     })
     const eventItems: CalendarEventItem[] = data.scheduledEvents.map((event: ScheduledEvent) => ({
       id: `event-${event.id}`,
-      title: event.title,
+      title: titleWithEpisode(event),
       start: event.starts_at,
       end: event.ends_at,
       backgroundColor: completedIds.has(event.id) ? 'var(--agenda-hover)' : 'var(--agenda-selection)',
@@ -765,6 +773,11 @@ export default function CalendarPage() {
       setRemovingProposalId(null)
     }
   }
+
+  const pendingActivities = data.backlogEvents.filter((event) =>
+    activityCategory === 'all' || event.category === activityCategory)
+  const activityHistory = data.completedActivities.filter((event) =>
+    activityCategory === 'all' || event.category === activityCategory)
 
   return (
     <main className="agenda-app">
@@ -1130,8 +1143,8 @@ export default function CalendarPage() {
           </div>
           <div className="agenda-pending-heading__actions">
             <span className="agenda-pending-count">
-              {data.backlogEvents.length}{' '}
-              {data.backlogEvents.length === 1 ? 'actividad' : 'actividades'}
+              {pendingActivities.length}{' '}
+              {pendingActivities.length === 1 ? 'actividad' : 'actividades'}
             </span>
             <button
               type="button"
@@ -1145,6 +1158,17 @@ export default function CalendarPage() {
               Añadir sugerencia
             </button>
           </div>
+        </div>
+
+        <div className="agenda-category-grid agenda-activity-filters" role="group" aria-label="Filtrar actividades por categoría">
+          <button type="button" className={`agenda-category-chip${activityCategory === 'all' ? ' is-selected' : ''}`}
+            aria-pressed={activityCategory === 'all'} onClick={() => setActivityCategory('all')}>Todas</button>
+          {EVENT_CATEGORY_OPTIONS.map(({ value, label }) => (
+            <button key={value} type="button" className={`agenda-category-chip${activityCategory === value ? ' is-selected' : ''}`}
+              aria-pressed={activityCategory === value} onClick={() => setActivityCategory(value)}>
+              <CategoryIcon category={value} size={14} /> {label}
+            </button>
+          ))}
         </div>
 
         {proposalError && <p className="agenda-inline-message agenda-inline-message--error" role="alert">{proposalError}</p>}
@@ -1162,17 +1186,17 @@ export default function CalendarPage() {
           </div>
         )}
 
-        {data.backlogEvents.length === 0 ? (
+        {pendingActivities.length === 0 ? (
           <div className="agenda-pending-empty">
             <CalendarDays size={20} />
             <span>
-              Todavía no hay sugerencias pendientes. Usa «Añadir sugerencia» para
-              proponer una actividad al grupo.
+              {activityCategory === 'all' ? 'Todavía no hay sugerencias pendientes. Usa «Añadir sugerencia» para proponer una actividad al grupo.'
+                : 'No hay sugerencias pendientes en esta categoría.'}
             </span>
           </div>
         ) : (
           <div className="agenda-pending-list">
-            {data.backlogEvents.map((event: BacklogEvent) => (
+            {pendingActivities.map((event) => (
               <BacklogEventCard
                 key={event.id}
                 event={event}
@@ -1187,11 +1211,12 @@ export default function CalendarPage() {
         )}
         <section className="agenda-movie-history" aria-labelledby="activity-history-title">
           <h2 id="activity-history-title">Actividades realizadas</h2>
-          {data.completedActivities.length === 0 ? (
-            <p className="agenda-empty-small">Aún no hay actividades realizadas.</p>
+          {activityHistory.length === 0 ? (
+            <p className="agenda-empty-small">{activityCategory === 'all' ? 'Aún no hay actividades realizadas.'
+              : 'No hay actividades realizadas en esta categoría.'}</p>
           ) : (
             <div className="agenda-pending-list">
-              {data.completedActivities.map((activity) => (
+              {activityHistory.map((activity) => (
                 <BacklogEventCard key={activity.id} event={activity} currentUserId={user.id}
                   creator={activity.created_by ? membersById.get(activity.created_by) : undefined}
                   membersById={membersById} onRate={() => setRatingEventId(activity.id)}

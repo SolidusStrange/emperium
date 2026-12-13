@@ -4,13 +4,14 @@
  */
 
 import { Temporal } from 'temporal-polyfill'
-import type { BacklogEvent, DateVoteResponse, EventAttendanceResponse, EventCategory } from '../types/calendar'
+import type { BacklogEvent, DateVoteResponse, EventAttendanceResponse, EventCategory, EventEpisodeFields } from '../types/calendar'
 
 export const PROPOSAL_TITLE_MAX_LENGTH = 150
 export const PROPOSAL_DESCRIPTION_MIN_LENGTH = 5
 export const PROPOSAL_DESCRIPTION_MAX_LENGTH = 1000
 export const PROPOSAL_URL_MAX_LENGTH = 500
 export const EVENT_LOCATION_MAX_LENGTH = 200
+export const MAX_EPISODE_NUMBER = 2_147_483_647
 export const DATE_VOTE_LABEL: Record<DateVoteResponse, string> = {
   available: 'Disponible',
   unavailable: 'No disponible',
@@ -30,6 +31,8 @@ export const EVENT_CATEGORY_OPTIONS: ReadonlyArray<{
   label: string
 }> = [
   { value: 'movie', label: 'Película' },
+  { value: 'series', label: 'Serie' },
+  { value: 'anime', label: 'Anime' },
   { value: 'game', label: 'Videojuego' },
   { value: 'meal', label: 'Comida' },
   { value: 'outing', label: 'Salida' },
@@ -39,12 +42,23 @@ export const EVENT_CATEGORY_OPTIONS: ReadonlyArray<{
 export function categoryLabel(category: EventCategory): string {
   const labels: Record<EventCategory, string> = {
     movie: 'Película',
+    series: 'Serie',
+    anime: 'Anime',
     game: 'Videojuego',
     outing: 'Salida',
     meal: 'Comida',
     other: 'Actividad',
   }
   return labels[category]
+}
+
+export function hasEpisodes(category: EventCategory): boolean {
+  return category === 'series' || category === 'anime'
+}
+
+export function episodeLabel({ episode_number, episode_total }: EventEpisodeFields): string | null {
+  if (episode_number == null) return null
+  return episode_total == null ? `Capítulo ${episode_number}` : `Capítulo ${episode_number} de ${episode_total}`
 }
 
 export function coordinationLabel(

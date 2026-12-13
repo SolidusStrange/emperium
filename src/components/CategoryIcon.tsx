@@ -8,6 +8,8 @@ import {
   Film,
   Gamepad2,
   MapPin,
+  Sparkles,
+  Tv,
   Utensils,
 } from 'lucide-react'
 
@@ -22,6 +24,10 @@ export default function CategoryIcon({ category, size = 16 }: CategoryIconProps)
   switch (category) {
     case 'movie':
       return <Film size={size} />
+    case 'series':
+      return <Tv size={size} />
+    case 'anime':
+      return <Sparkles size={size} />
     case 'game':
       return <Gamepad2 size={size} />
     case 'meal':

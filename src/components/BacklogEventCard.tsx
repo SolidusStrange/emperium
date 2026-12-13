@@ -13,6 +13,7 @@ import RatingCommentModal from './RatingCommentModal'
 import {
   categoryLabel,
   coordinationLabel,
+  episodeLabel,
   getSafeExternalHref,
   formatSantiagoDateTime,
 } from '../lib/eventHelpers'
@@ -44,6 +45,7 @@ export default function BacklogEventCard({
   const showCoverImage = Boolean(event.cover_url) && !imageError
   const safeHref = getSafeExternalHref(event.external_url)
   const isCreator = event.created_by === currentUserId
+  const episode = episodeLabel(event)
   const pending = 'open_options_count' in event ? event : null
   const watched = 'ratings' in event ? event : null
   const ratings = watched?.ratings ?? []
@@ -83,7 +85,7 @@ export default function BacklogEventCard({
       <div className="agenda-pending-card__content">
         <div className="agenda-pending-card__badges">
           <span className="agenda-pending-card__category">
-            {categoryLabel(event.category)}
+            {categoryLabel(event.category)}{episode && ' · ' + episode}
           </span>
           <div className="agenda-pending-card__badges-right">
             {isCreator && (

@@ -35,6 +35,7 @@ import CategoryIcon from './CategoryIcon'
 import {
   CALENDAR_TIME_ZONE,
   categoryLabel,
+  episodeLabel,
   DATE_VOTE_LABEL,
   coordinationLabel,
   EVENT_LOCATION_MAX_LENGTH,
@@ -227,6 +228,7 @@ export default function CoordinationModal({
   )
 
   const currentEvent = event
+  const episode = episodeLabel(currentEvent)
   const canForceSchedule = isAdmin && currentEvent.category === 'movie'
   const creator = currentEvent.created_by ? membersById.get(currentEvent.created_by) : undefined
   const canConfigure = isAdmin || currentEvent.created_by === currentUserId
@@ -566,6 +568,7 @@ export default function CoordinationModal({
                 COORDINACIÓN · {categoryLabel(currentEvent.category).toUpperCase()}
               </p>
               <h2 id={titleId}>{currentEvent.title}</h2>
+              {episode && <p className="agenda-episode-detail">{episode}</p>}
               <div className="agenda-coord-hero__meta">
                 <span className="agenda-coord-pill">
                   {coordinationLabel(currentEvent.coordination_status)}

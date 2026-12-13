@@ -23,7 +23,7 @@ function throwIfError(error: { message: string } | null, operation: string) {
 }
 
 const SCHEDULED_FIELDS =
-  'id, title, status, description, category, cover_path, catalog_metadata, catalog_image_url, external_url, location, starts_at, ends_at, created_by, coordination_status, discord_message_id'
+  'id, title, status, description, category, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, starts_at, ends_at, created_by, coordination_status, discord_message_id'
 
 // Carga miembros activos, disponibilidad, eventos programados y bandeja de pendientes
 // dentro del rango visible del calendario.
@@ -57,7 +57,7 @@ export async function loadCalendarData(
       supabase
         .from('events')
         .select(
-          'id, title, description, category, cover_path, catalog_metadata, catalog_image_url, external_url, location, coordination_status, voting_closes_at, created_by, created_at',
+          'id, title, description, category, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, coordination_status, voting_closes_at, created_by, created_at',
         )
         .eq('status', 'approved')
         .eq('schedule_state', 'unscheduled')
