@@ -104,4 +104,4 @@ En `CalendarPage.css`, ajusta el ancho y el alto en la regla existente y en la v
 
 1. Ejecuta `npm run dev` y abre la URL local. El inspector sirve para probar valores temporalmente y buscar el archivo y el selector que los definen.
 2. Guarda el ajuste en el archivo fuente. Revisa el calendario en escritorio y a **390 px**, incluidas celdas con varios avatares, los paneles plegables y los modales.
-3. Ejecuta `npm run build`. Para ver el cambio online, súbelo a `main` y vuelve a ejecutar **Publicar Emperium en GitHub Pages**. La página publicada usa los archivos compilados de la última ejecución.
+3. Ejecuta `npm run build`. Cuando subas el cambio a `main`, GitHub iniciará **Publicar Emperium en GitHub Pages**. La página se actualiza cuando el despliegue termina correctamente.

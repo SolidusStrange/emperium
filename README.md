@@ -25,7 +25,7 @@ La interfaz está hecha con componentes React y CSS propio. El navegador consult
 | FullCalendar 7 y Temporal | Vistas mensual, semanal y diaria, arrastre y manejo de fechas en `America/Santiago`. |
 | Supabase Auth, PostgreSQL y Storage | Sesiones, perfiles, disponibilidad, calendario, votos, asistencia y archivos privados. |
 | Supabase Edge Functions y Deno | Administración de cuentas, consultas a TMDB y Steam, y publicación en Discord. |
-| GitHub Actions y GitHub Pages | Construcción y publicación del frontend mediante un flujo manual. |
+| GitHub Actions y GitHub Pages | Compilación y publicación del frontend al subir cambios a `main`. |
 
 ### Dónde está cada parte
 
@@ -36,7 +36,7 @@ La interfaz está hecha con componentes React y CSS propio. El navegador consult
 | [`src/services/`](src/services/) y [`src/lib/`](src/lib/) | Consultas, integraciones, imágenes y utilidades de fechas. |
 | [`supabase/functions/`](supabase/functions/) | Funciones de servidor y adaptadores de catálogos. |
 | [`supabase/migrations/`](supabase/migrations/) | Evolución de la base de datos y sus permisos. |
-| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Flujo manual para GitHub Pages. |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Flujo automático de GitHub Pages con ejecución manual disponible. |
 
 ## Desarrollo local
 
@@ -92,7 +92,7 @@ Steam Store consulta sus endpoints JSON para buscar títulos y obtener las ficha
 ### Publicar en GitHub Pages
 
 1. En GitHub, guarda `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Settings → Secrets and variables → Actions → Variables → Repository variables**.
-2. En **Settings → Pages**, elige **GitHub Actions** como fuente. Desde **Actions**, ejecuta **Publicar Emperium en GitHub Pages** sobre `main` después de subir tus cambios.
+2. En **Settings → Pages**, elige **GitHub Actions** como fuente. Cada push a `main` inicia **Publicar Emperium en GitHub Pages**. También puedes lanzar el flujo manualmente desde **Actions**.
 3. En **Supabase → Authentication → URL Configuration**, configura la URL del sitio y las rutas de retorno de autenticación que uses.
 
 El flujo obtiene la ruta base desde Pages y copia el HTML compilado a `404.html` para que las entradas directas a rutas como `/emperium/calendar` lleguen a React Router. Después de publicar, prueba iniciar sesión y recargar esa ruta. [Configurar GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
