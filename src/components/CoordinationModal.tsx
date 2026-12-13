@@ -1,6 +1,6 @@
 /*
  * Editor de coordinación y votación de fechas para actividades aprobadas sin fecha.
- * Permite configurar lugar/quorum/cierre (creador o admin), proponer alternativas
+ * Permite configurar lugar y cierre (creador o admin), proponer alternativas
  * en event_date_options, votar disponibilidad en date_option_votes y cerrar
  * atómicamente mediante finalize_event_date_voting().
  */
@@ -65,6 +65,7 @@ import type {
 
 interface CoordinationModalProps {
   event: BacklogEvent
+  focusOptionId?: string
   initialDate: string
   initialStartTime: string | null
   membersById: Map<string, CalendarMember>
@@ -99,6 +100,7 @@ function santiagoDateKey(iso: string): string {
 
 export default function CoordinationModal({
   event,
+  focusOptionId,
   initialDate,
   initialStartTime,
   membersById,
@@ -125,7 +127,6 @@ export default function CoordinationModal({
     : null
 
   const [locationInput, setLocationInput] = useState(event.location ?? '')
-  const [quorumInput, setQuorumInput] = useState(String(event.quorum))
   const [closingDateInput, setClosingDateInput] = useState(
     initialClosingParts?.date ?? '',
   )
@@ -215,8 +216,9 @@ export default function CoordinationModal({
   }, [availability, optionDate, nowMs])
 
   const openOptions = useMemo(
-    () => options.filter((opt) => opt.status === 'open'),
-    [options],
+    () => options.filter((opt) => opt.status === 'open')
+      .sort((first, second) => Number(second.id === focusOptionId) - Number(first.id === focusOptionId)),
+    [options, focusOptionId],
   )
 
   const historyOptions = useMemo(
@@ -228,12 +230,6 @@ export default function CoordinationModal({
   const canForceSchedule = isAdmin && currentEvent.category === 'movie'
   const creator = currentEvent.created_by ? membersById.get(currentEvent.created_by) : undefined
   const canConfigure = isAdmin || currentEvent.created_by === currentUserId
-  const parsedQuorum = Number.parseInt(quorumInput, 10)
-  const effectiveQuorum =
-    Number.isInteger(parsedQuorum) && parsedQuorum >= 1
-      ? parsedQuorum
-      : currentEvent.quorum
-
   const votingDeadlinePassed = Boolean(
     currentEvent.voting_closes_at &&
       new Date(currentEvent.voting_closes_at).getTime() <= nowMs,
@@ -266,7 +262,7 @@ export default function CoordinationModal({
   async function handleForceSchedule() {
     if (!canForceSchedule || isBusy || !optionPreview) return
     const { startIso, endIso, label } = optionPreview
-    const prompt = (finishedOption ? '¿Registrar como vista el ' : '¿Fijar sin quórum el ') + label + '?'
+    const prompt = (finishedOption ? '¿Registrar como vista el ' : '¿Fijar directamente el ') + label + '?'
     if (!window.confirm(prompt)) return
 
     setErrorMessage('')
@@ -276,7 +272,7 @@ export default function CoordinationModal({
       const result = await forceMovieSchedule({
         eventId: currentEvent.id, startsAt: startIso, endsAt: endIso, location: locationInput,
       })
-      await onChanged(result === 'completed' ? 'Película registrada como vista.' : 'Película programada sin quórum.')
+      await onChanged(result === 'completed' ? 'Película registrada como vista.' : 'Película programada.')
       onForcedDate(startIso)
       onClose()
     } catch (error) {
@@ -309,16 +305,9 @@ export default function CoordinationModal({
     (max, item) => Math.max(max, item.availableCount),
     0,
   )
-  const topMetrics =
-    maxAvailableVotes > 0
-      ? openOptionMetrics.filter(
-          (item) => item.availableCount === maxAvailableVotes,
-        )
-      : []
+  const topMetrics = openOptionMetrics.filter((item) => item.availableCount === maxAvailableVotes)
   const topOptionIds = new Set(topMetrics.map((item) => item.option.id))
-  const reachesQuorum =
-    openOptionMetrics.length > 0 && maxAvailableVotes >= currentEvent.quorum
-  const hasTie = reachesQuorum && topMetrics.length > 1
+  const hasTie = topMetrics.length > 1
   const hasExpiredOptions = openOptions.some((option) => new Date(option.starts_at).getTime() <= nowMs)
 
   async function handleArchiveExpired() {
@@ -347,7 +336,6 @@ export default function CoordinationModal({
     const nextLocation = locationInput.trim()
     const currentLocation = (currentEvent.location ?? '').trim()
     if (nextLocation !== currentLocation) return true
-    if (effectiveQuorum !== currentEvent.quorum) return true
 
     let nextClosingIso: string | null
     try {
@@ -366,10 +354,6 @@ export default function CoordinationModal({
   }
 
   async function persistSettings(): Promise<boolean> {
-    if (!Number.isInteger(parsedQuorum) || parsedQuorum < 1 || parsedQuorum > 100) {
-      setErrorMessage('El quorum debe ser un número entero entre 1 y 100.')
-      return false
-    }
     if (locationInput.trim().length > EVENT_LOCATION_MAX_LENGTH) {
       setErrorMessage(
         `El lugar no puede superar los ${EVENT_LOCATION_MAX_LENGTH} caracteres.`,
@@ -381,7 +365,6 @@ export default function CoordinationModal({
     await updateCoordinationSettings({
       eventId: currentEvent.id,
       location: locationInput,
-      quorum: parsedQuorum,
       votingClosesAt: closingIso,
     })
     return true
@@ -528,22 +511,9 @@ export default function CoordinationModal({
     setFinalizing(true)
 
     try {
-      const result = await finalizeEventDateVoting({
-        eventId: currentEvent.id,
-        selectedOptionId,
-      })
-
-      if (result.outcome === 'no_quorum') {
-        await Promise.all([fetchOptions(currentEvent.id), onChanged()])
-        setSuccessMessage(
-          'Ninguna alternativa alcanzó el quorum. La actividad quedó en «Sin quorum» y conserva el historial para coordinar nuevas fechas.',
-        )
-      } else {
-        await onChanged(
-          `Actividad «${currentEvent.title}» programada en el calendario.`,
-        )
-        onClose()
-      }
+      await finalizeEventDateVoting({ eventId: currentEvent.id, selectedOptionId })
+      await onChanged('Actividad «' + currentEvent.title + '» programada en el calendario.')
+      onClose()
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -600,9 +570,6 @@ export default function CoordinationModal({
                 <span className="agenda-coord-pill">
                   {coordinationLabel(currentEvent.coordination_status)}
                 </span>
-                <span className="agenda-coord-pill">
-                  Quorum: {currentEvent.quorum}
-                </span>
                 {currentEvent.location && (
                   <span className="agenda-coord-pill">
                     <MapPin size={11} /> {currentEvent.location}
@@ -656,7 +623,7 @@ export default function CoordinationModal({
         )}
 
         <div className="agenda-coord-sections">
-          {/* Configuración de lugar, quorum y cierre (solo creador o admin pueden editar). */}
+          {/* Configuración de lugar y cierre (solo creador o admin pueden editar). */}
           {canConfigure && (
             <form
               className="agenda-coord-box"
@@ -677,19 +644,6 @@ export default function CoordinationModal({
                     placeholder="Ej. Donde el Yonah / Discord / Cine"
                     value={locationInput}
                     onChange={(e) => setLocationInput(e.target.value)}
-                    disabled={isBusy}
-                  />
-                </div>
-
-                <div className="agenda-modal__field">
-                  <label htmlFor="coord-quorum">Quorum mínimo</label>
-                  <input
-                    id="coord-quorum"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={quorumInput}
-                    onChange={(e) => setQuorumInput(e.target.value)}
                     disabled={isBusy}
                   />
                 </div>
@@ -833,7 +787,7 @@ export default function CoordinationModal({
                   disabled={isBusy || !optionPreview || Boolean(pastOption && !finishedOption)}
                   onClick={() => void handleForceSchedule()}>
                   <CalendarCheck2 size={14} />
-                  {forcingDate ? 'Guardando…' : finishedOption ? 'Registrar como vista' : 'Forzar horario sin quórum'}
+                  {forcingDate ? 'Guardando…' : finishedOption ? 'Registrar como vista' : 'Fijar directamente'}
                 </button>
               )}
             </div>
@@ -872,7 +826,6 @@ export default function CoordinationModal({
                     myVote,
                     availableCount,
                   }) => {
-                    const meetsQuorum = availableCount >= currentEvent.quorum
                     const isLeading = topOptionIds.has(option.id)
                     const isTopTied = hasTie && isLeading
                     const optionExpired = new Date(option.starts_at).getTime() <= nowMs
@@ -884,7 +837,7 @@ export default function CoordinationModal({
                     return (
                       <article
                         key={option.id}
-                        className={`agenda-option-card${isTopTied ? ' is-tied' : isLeading ? ' is-leading' : ''}${meetsQuorum ? ' meets-quorum' : ''}`}
+                        className={`agenda-option-card${isTopTied ? ' is-tied' : isLeading ? ' is-leading' : ''}`}
                       >
                         <div className="agenda-option-card__top">
                           <div>
@@ -896,12 +849,9 @@ export default function CoordinationModal({
                             </strong>
                             <div className="agenda-option-card__counts">
                               {optionExpired && <span className="agenda-tie-badge">Horario vencido</span>}
-                              {isLeading && !isTopTied && <span className="agenda-tie-badge">Más votos</span>}
-                              <span
-                                className={`agenda-quorum-badge${meetsQuorum ? ' is-ok' : ''}`}
-                              >
-                                {availableCount}/{currentEvent.quorum} disponibles
-                                {meetsQuorum && <Check size={11} />}
+                              {isLeading && !isTopTied && availableCount > 0 && <span className="agenda-tie-badge">Más votos</span>}
+                              <span className="agenda-vote-stat">
+                                {availableCount} de {membersById.size} disponibles
                               </span>
                               {maybeVotes.length > 0 && (
                                 <span className="agenda-vote-stat">
@@ -1036,7 +986,7 @@ export default function CoordinationModal({
                       alternativas empatan con {maxAvailableVotes} votos
                       disponibles. Selecciona «Elegir esta fecha» en una de ellas.
                     </span>
-                  ) : reachesQuorum ? (
+                  ) : (
                     <span>
                       <strong>Ganadora actual:</strong>{' '}
                       {formatSantiagoOptionRange(
@@ -1044,11 +994,6 @@ export default function CoordinationModal({
                         topMetrics[0].option.ends_at,
                       )}{' '}
                       ({maxAvailableVotes} disponibles).
-                    </span>
-                  ) : (
-                    <span>
-                      Ninguna alternativa alcanza el quorum ({currentEvent.quorum}
-                      ). Si cierras ahora, pasará a «Sin quorum».
                     </span>
                   )}
                 </div>
@@ -1061,11 +1006,7 @@ export default function CoordinationModal({
                     disabled={isBusy || votingDeadlinePending || hasExpiredOptions}
                   >
                     <CalendarCheck2 size={15} />
-                    {finalizing
-                      ? 'Cerrando votación...'
-                      : reachesQuorum
-                        ? 'Cerrar votación y fijar fecha'
-                        : 'Cerrar votación (sin quorum)'}
+                    {finalizing ? 'Cerrando votación...' : 'Cerrar votación y fijar fecha'}
                   </button>
                 )}
               </div>

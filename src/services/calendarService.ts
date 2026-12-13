@@ -11,6 +11,8 @@ import type {
   BacklogEvent,
   CalendarData,
   CalendarMember,
+  CompletedActivity,
+  OpenVotingDate,
   ScheduledEvent,
 } from '../types/calendar'
 
@@ -21,7 +23,7 @@ function throwIfError(error: { message: string } | null, operation: string) {
 }
 
 const SCHEDULED_FIELDS =
-  'id, title, status, description, category, cover_path, catalog_metadata, catalog_image_url, external_url, location, quorum, starts_at, ends_at, created_by, coordination_status, discord_message_id'
+  'id, title, status, description, category, cover_path, catalog_metadata, catalog_image_url, external_url, location, starts_at, ends_at, created_by, coordination_status, discord_message_id'
 
 // Carga miembros activos, disponibilidad, eventos programados y bandeja de pendientes
 // dentro del rango visible del calendario.
@@ -29,7 +31,8 @@ export async function loadCalendarData(
   rangeStart: string,
   rangeEnd: string,
 ): Promise<CalendarData> {
-  const [membersResult, availabilityResult, scheduledResult, backlogResult, watchedResult] =
+  const now = new Date().toISOString()
+  const [membersResult, availabilityResult, scheduledResult, backlogResult, completedResult] =
     await Promise.all([
       supabase
         .from('profiles')
@@ -54,22 +57,22 @@ export async function loadCalendarData(
       supabase
         .from('events')
         .select(
-          'id, title, description, category, cover_path, catalog_metadata, catalog_image_url, external_url, location, quorum, coordination_status, voting_closes_at, created_by, created_at',
+          'id, title, description, category, cover_path, catalog_metadata, catalog_image_url, external_url, location, coordination_status, voting_closes_at, created_by, created_at',
         )
         .eq('status', 'approved')
         .eq('schedule_state', 'unscheduled')
         .order('created_at', { ascending: false }),
       supabase
-        .from('events').select(SCHEDULED_FIELDS)
-        .eq('category', 'movie').eq('status', 'completed').eq('schedule_state', 'scheduled')
-        .order('starts_at', { ascending: false }),
+        .from('events').select(SCHEDULED_FIELDS + ', event_ratings(user_id, rating)')
+        .in('status', ['approved', 'completed']).eq('schedule_state', 'scheduled')
+        .lte('ends_at', now).order('ends_at', { ascending: false }),
     ])
 
   throwIfError(membersResult.error, 'No se pudieron cargar los miembros')
   throwIfError(availabilityResult.error, 'No se pudo cargar la disponibilidad')
   throwIfError(scheduledResult.error, 'No se pudieron cargar los eventos')
   throwIfError(backlogResult.error, 'No se pudieron cargar las actividades pendientes')
-  throwIfError(watchedResult.error, 'No se pudo cargar el historial de películas')
+  throwIfError(completedResult.error, 'No se pudo cargar el historial de actividades')
 
   const rawMembers = (membersResult.data ?? []) as CalendarMember[]
   const memberIds = new Set(rawMembers.map((member) => member.id))
@@ -85,9 +88,11 @@ export async function loadCalendarData(
     Omit<BacklogEvent, 'cover_url' | 'open_options_count' | 'unique_voters_count'>
   >
 
-  const rawWatched = (watchedResult.data ?? []) as Array<Omit<ScheduledEvent, 'cover_url'>>
+  const rawCompleted = (completedResult.data ?? []) as unknown as Array<
+    Omit<ScheduledEvent, 'cover_url'> & { event_ratings: CompletedActivity['ratings'] }
+  >
   const coverPaths = [
-    ...rawWatched.map((event) => event.cover_path),
+    ...rawCompleted.map((event) => event.cover_path),
     ...rawScheduled.map((event) => event.cover_path),
     ...rawBacklog.map((event) => event.cover_path),
   ]
@@ -98,7 +103,7 @@ export async function loadCalendarData(
     backlogIds.length > 0
       ? supabase
           .from('event_date_options')
-          .select('id, event_id, date_option_votes(user_id)')
+          .select('id, event_id, starts_at, ends_at, date_option_votes(user_id)')
           .in('event_id', backlogIds)
           .eq('status', 'open')
       : Promise.resolve({ data: [], error: null })
@@ -108,25 +113,32 @@ export async function loadCalendarData(
     openOptionsPromise,
     resolveMemberAvatars(rawMembers),
   ])
+  throwIfError(openOptionsResult.error, 'No se pudieron cargar las fechas en votación')
 
+  const votingDates: OpenVotingDate[] = []
   const openOptionsCountByEvent = new Map<string, number>()
   const votersByEvent = new Map<string, Set<string>>()
 
-  if (!openOptionsResult.error && Array.isArray(openOptionsResult.data)) {
-    for (const row of openOptionsResult.data as Array<{
-      id: string
-      event_id: string
-      date_option_votes?: Array<{ user_id: string }> | null
-    }>) {
-      openOptionsCountByEvent.set(
-        row.event_id,
-        (openOptionsCountByEvent.get(row.event_id) ?? 0) + 1,
-      )
-      if (!votersByEvent.has(row.event_id)) {
-        votersByEvent.set(row.event_id, new Set())
+  if (Array.isArray(openOptionsResult.data)) {
+    const viewStart = Date.parse(rangeStart)
+    const viewEnd = Date.parse(rangeEnd)
+    const currentTime = Date.parse(now)
+    for (const { date_option_votes, ...date } of openOptionsResult.data as Array<
+      OpenVotingDate & { date_option_votes?: Array<{ user_id: string }> | null }
+    >) {
+      const startsAt = Date.parse(date.starts_at)
+      if (startsAt > currentTime && startsAt < viewEnd && Date.parse(date.ends_at) > viewStart) {
+        votingDates.push(date)
       }
-      const voterSet = votersByEvent.get(row.event_id)!
-      for (const vote of row.date_option_votes ?? []) {
+      openOptionsCountByEvent.set(
+        date.event_id,
+        (openOptionsCountByEvent.get(date.event_id) ?? 0) + 1,
+      )
+      if (!votersByEvent.has(date.event_id)) {
+        votersByEvent.set(date.event_id, new Set())
+      }
+      const voterSet = votersByEvent.get(date.event_id)!
+      for (const vote of date_option_votes ?? []) {
         if (memberIds.has(vote.user_id)) {
           voterSet.add(vote.user_id)
         }
@@ -138,13 +150,16 @@ export async function loadCalendarData(
     ...event,
     cover_url: eventCoverUrl(event, coverMap),
   })
-  const watchedMovies = rawWatched.map(withCover)
+  const completedActivities: CompletedActivity[] = rawCompleted.map(({ event_ratings, ...event }) => ({
+    ...withCover(event), ratings: event_ratings ?? [],
+  }))
   const start = Date.parse(rangeStart)
   const end = Date.parse(rangeEnd)
-  const scheduledEvents = [
-    ...rawScheduled.map(withCover),
-    ...watchedMovies.filter((event) => Date.parse(event.starts_at) < end && Date.parse(event.ends_at) > start),
-  ]
+  const eventsById = new Map(rawScheduled.map((event) => [event.id, withCover(event)]))
+  for (const event of completedActivities) {
+    if (Date.parse(event.starts_at) < end && Date.parse(event.ends_at) > start) eventsById.set(event.id, event)
+  }
+  const scheduledEvents = [...eventsById.values()]
 
   const backlogEvents: BacklogEvent[] = rawBacklog.map((event) => ({
     ...event,
@@ -158,7 +173,8 @@ export async function loadCalendarData(
     availability,
     scheduledEvents,
     backlogEvents,
-    watchedMovies,
+    completedActivities,
+    votingDates,
   }
 }
 

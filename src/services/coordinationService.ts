@@ -70,12 +70,11 @@ export async function loadEventDateOptions(
   }))
 }
 
-// Actualiza lugar, quorum y fecha de cierre de votación mediante RPC segura
+// Actualiza lugar y fecha de cierre de votación mediante RPC segura
 // (valida en servidor que el llamante sea el creador o un administrador).
 export async function updateCoordinationSettings(input: {
   eventId: string
   location: string
-  quorum: number
   votingClosesAt: string | null
 }): Promise<void> {
   const cleanLocation = input.location.trim()
@@ -85,14 +84,9 @@ export async function updateCoordinationSettings(input: {
     )
   }
 
-  if (!Number.isInteger(input.quorum) || input.quorum < 1 || input.quorum > 100) {
-    throw new Error('El quorum debe ser un número entero entre 1 y 100.')
-  }
-
   const { error } = await supabase.rpc('update_event_coordination_settings', {
     p_event_id: input.eventId,
     p_location: cleanLocation || null,
-    p_quorum: input.quorum,
     p_voting_closes_at: input.votingClosesAt,
   })
 
@@ -210,20 +204,12 @@ export async function archiveExpiredDateOptions(eventId: string): Promise<number
   return typeof data === 'number' ? data : 0
 }
 
-export interface FinalizeVotingResult {
-  outcome: 'finalized' | 'no_quorum'
-  selectedOptionId: string | null
-}
-
-// Cierra la votación en el servidor mediante finalize_event_date_voting().
-// Si ninguna opción alcanza quorum, devuelve outcome='no_quorum' y selectedOptionId=null.
-// Si hay empate entre las más votadas y selectedOptionId es null, la RPC lanza error
-// para que el creador o administrador seleccione explícitamente la ganadora.
+// Cierra la votación en el servidor. En caso de empate se indica la fecha elegida.
 export async function finalizeEventDateVoting(input: {
   eventId: string
   selectedOptionId?: string | null
-}): Promise<FinalizeVotingResult> {
-  const { data, error } = await supabase.rpc('finalize_event_date_voting', {
+}): Promise<void> {
+  const { error } = await supabase.rpc('finalize_event_date_voting', {
     p_event_id: input.eventId,
     p_selected_option_id: input.selectedOptionId ?? null,
   })
@@ -232,11 +218,6 @@ export async function finalizeEventDateVoting(input: {
     throw new Error(error.message)
   }
 
-  const winningId = typeof data === 'string' && data.length > 0 ? data : null
-  return {
-    outcome: winningId ? 'finalized' : 'no_quorum',
-    selectedOptionId: winningId,
-  }
 }
 
 // Carga respuestas de asistencia definitiva (event_responses) de un evento programado.

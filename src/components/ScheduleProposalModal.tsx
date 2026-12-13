@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { CalendarCheck2, X } from 'lucide-react'
-import { EVENT_LOCATION_MAX_LENGTH, santiagoDateTimeToIso } from '../lib/eventHelpers'
+import { EVENT_LOCATION_MAX_LENGTH, isoToSantiagoDateAndTime, santiagoDateTimeToIso } from '../lib/eventHelpers'
+import { addEventDateOption } from '../services/coordinationService'
 import { scheduleProposal } from '../services/proposalService'
 import type { BacklogEvent } from '../types/calendar'
 
@@ -14,12 +15,15 @@ export default function ScheduleProposalModal({
   isAdmin: boolean
   onClose: () => void
   onScheduled: (startsAt: string, status: 'approved' | 'completed') => void
-  onVote: (date: string, time: string) => void
+  onVote: (startsAt: string) => void
 }) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const [pickedDate, setPickedDate] = useState('')
-  const [time, setTime] = useState(initialTime ?? '19:00')
+  const [suggestedTime] = useState(() =>
+    initialTime ?? isoToSantiagoDateAndTime(new Date(Date.now() + 30 * 60_000).toISOString()).time,
+  )
+  const [time, setTime] = useState(suggestedTime)
   const [duration, setDuration] = useState('120')
   const [location, setLocation] = useState(event.location ?? '')
   const [saving, setSaving] = useState(false)
@@ -43,11 +47,21 @@ export default function ScheduleProposalModal({
     setSaving(true)
     try {
       const startsAt = santiagoDateTimeToIso(date, time)
-      const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString()
-      const status = await scheduleProposal(event.id, startsAt, endsAt, location.trim())
-      onScheduled(startsAt, status)
+      const startTimeMs = Date.parse(startsAt)
+      if (initialTime === null && time === suggestedTime && date === today && startTimeMs <= Date.now()) {
+        throw new Error('La hora sugerida ya pasó para hoy. Elige una hora posterior o una fecha futura.')
+      }
+      const endsAt = new Date(startTimeMs + minutes * 60_000).toISOString()
+      const submitter = (formEvent.nativeEvent as SubmitEvent).submitter
+      if (submitter?.getAttribute('value') === 'schedule') {
+        const status = await scheduleProposal(event.id, startsAt, endsAt, location.trim())
+        onScheduled(startsAt, status)
+      } else {
+        await addEventDateOption({ eventId: event.id, startsAt, endsAt })
+        onVote(startsAt)
+      }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'No se pudo programar la sugerencia.')
+      setError(failure instanceof Error ? failure.message : 'No se pudo guardar la fecha de la sugerencia.')
       setSaving(false)
     }
   }
@@ -81,17 +95,17 @@ export default function ScheduleProposalModal({
           </div>
         </div>
         <div className="agenda-modal__field">
-          <label htmlFor={titleId + '-location'}>Lugar (opcional)</label>
+          <label htmlFor={titleId + '-location'}>Lugar para programación directa (opcional)</label>
           <input id={titleId + '-location'} type="text" value={location} maxLength={EVENT_LOCATION_MAX_LENGTH}
             disabled={saving} onChange={(event) => setLocation(event.target.value)} />
         </div>
         {error && <p role="alert" className="agenda-inline-message agenda-inline-message--error">{error}</p>}
         <footer className="agenda-modal__actions">
-          <button type="button" className="agenda-secondary-button" disabled={saving} onClick={() => onVote(date, time)}>
-            Coordinar por votación
+          <button type="submit" value="vote" className="agenda-primary-button" disabled={saving}>
+            <CalendarCheck2 size={16} /> {saving ? 'Guardando…' : 'Abrir votación'}
           </button>
-          <button type="submit" className="agenda-primary-button" disabled={saving}>
-            <CalendarCheck2 size={16} /> {saving ? 'Guardando…' : 'Guardar en calendario'}
+          <button type="submit" value="schedule" className="agenda-secondary-button" disabled={saving}>
+            Fijar directamente
           </button>
         </footer>
       </form>

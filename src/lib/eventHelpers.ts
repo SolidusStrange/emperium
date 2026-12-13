@@ -53,7 +53,7 @@ export function coordinationLabel(
   const labels: Record<BacklogEvent['coordination_status'], string> = {
     not_started: 'Sin coordinación',
     voting: 'En votación',
-    no_quorum: 'Sin quorum',
+    no_quorum: 'Por coordinar',
     finalized: 'Coordinación cerrada',
   }
   return labels[status]

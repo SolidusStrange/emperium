@@ -94,13 +94,23 @@ export interface ScheduledEvent extends EventCatalogFields {
   cover_url: string | null
   external_url: string | null
   location: string | null
-  quorum: number
   starts_at: string
   ends_at: string
   created_by: string | null
   coordination_status: CoordinationStatus
   discord_message_id: string | null
 }
+
+export interface ActivityRating {
+  user_id: string
+  rating: number
+}
+
+export interface CompletedActivity extends ScheduledEvent {
+  ratings: ActivityRating[]
+}
+
+export type OpenVotingDate = Pick<EventDateOption, 'id' | 'event_id' | 'starts_at' | 'ends_at'>
 
 // Evento aprobado que todavía no tiene fecha definitiva; aparece en la bandeja inferior.
 export interface BacklogEvent extends EventCatalogFields {
@@ -112,7 +122,6 @@ export interface BacklogEvent extends EventCatalogFields {
   cover_url: string | null
   external_url: string | null
   location: string | null
-  quorum: number
   coordination_status: CoordinationStatus
   voting_closes_at: string | null
   created_by: string | null
@@ -135,5 +144,6 @@ export interface CalendarData {
   availability: AvailabilitySlot[]
   scheduledEvents: ScheduledEvent[]
   backlogEvents: BacklogEvent[]
-  watchedMovies: ScheduledEvent[]
+  completedActivities: CompletedActivity[]
+  votingDates: OpenVotingDate[]
 }

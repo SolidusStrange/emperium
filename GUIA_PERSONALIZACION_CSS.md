@@ -77,7 +77,8 @@ Si editas una propiedad repetida, usa **Estilos** o **Computed** en el inspector
 | Los horarios del grupo y las coincidencias | `.agenda-my-slots`, `.agenda-overlaps` y `.agenda-availability-toggle > summary` en `CalendarPage.css`. El estado abierto inicial se define con `open` en los elementos `details` de `CalendarPage.tsx`. |
 | El tamaño y el espaciado de las tarjetas pendientes | `.agenda-pending-list`, `.agenda-pending-card` y `.agenda-pending-card__cover-media` en `CalendarPage.css`. |
 | La ventana para elegir una fecha directamente | `.agenda-quick-schedule` en `CalendarPage.css`. |
-| El aspecto de las películas vistas | `.agenda-movie-history`, `.agenda-pending-card.is-watched` y `.calendar-event.is-watched` en `CalendarPage.css`. |
+| El color de las fechas abiertas a votación | `.calendar-event.is-voting` en `CalendarPage.css`. |
+| El historial de actividades y las notas | `.agenda-movie-history`, `.agenda-pending-card.is-watched`, `.agenda-activity-ratings` y `.agenda-rating-scale` en `CalendarPage.css`. |
 | El ancho de una ventana de coordinación | `.agenda-modal` y `.agenda-modal--wide` en `CalendarPage.css`. |
 | Las etiquetas y filas de Administración | `.admin-member-row`, `.admin-status` y `.admin-password-status` en `AdminPage.css`. |
 

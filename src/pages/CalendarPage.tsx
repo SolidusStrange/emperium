@@ -40,6 +40,7 @@ import {
 import MemberIdentity, { MemberAvatar } from '../components/MemberIdentity'
 import { CALENDAR_TIME_ZONE, santiagoDateTimeToIso, santiagoDay, santiagoDayStart } from '../lib/eventHelpers'
 import Brand from '../components/Brand'
+import ActivityRatingModal from '../components/ActivityRatingModal'
 import BacklogEventCard from '../components/BacklogEventCard'
 import CoordinationModal from '../components/CoordinationModal'
 import ProposalModal from '../components/ProposalModal'
@@ -260,6 +261,7 @@ function CalendarEventContent(arg: {
   const props = arg.event.extendedProps
   const kind = String(props.kind ?? 'scheduled')
   const watched = props.watched === true
+  const voting = kind === 'voting'
 
   if (kind === 'availability') {
     return (
@@ -274,12 +276,13 @@ function CalendarEventContent(arg: {
   }
 
   return (
-    <div className={'calendar-event calendar-event--scheduled' + (watched ? ' is-watched' : '')}
-      title={arg.event.title + (watched ? ' · Vista' : '')}>
+    <div className={'calendar-event calendar-event--scheduled' + (watched ? ' is-watched' : '') + (voting ? ' is-voting' : '')}
+      title={arg.event.title + (voting ? ' · En votación' : watched ? ' · Realizada' : '')}>
       {arg.timeText && <span className="calendar-event__time">{arg.timeText}</span>}
       <CalendarDays size={12} />
       <span className="calendar-event__title">{arg.event.title}</span>
-      {watched && <span className="calendar-event__watched">Vista</span>}
+      {watched && <span className="calendar-event__watched">Realizada</span>}
+      {voting && <span className="calendar-event__vote-label">Votar</span>}
     </div>
   )
 }
@@ -300,7 +303,8 @@ export default function CalendarPage() {
     availability: [],
     scheduledEvents: [],
     backlogEvents: [],
-    watchedMovies: [],
+    completedActivities: [],
+    votingDates: [],
   })
   const [visibleRange, setVisibleRange] = useState<VisibleRange>(() => ({
     start: santiagoDayStart(referenceDate.with({ day: 1 }).subtract({ months: 1 })),
@@ -325,8 +329,10 @@ export default function CalendarPage() {
     eventId: string
     initialDate: string | null
     initialStartTime: string | null
+    focusOptionId?: string
   } | null>(null)
   const [scheduledModalEventId, setScheduledModalEventId] = useState<string | null>(null)
+  const [ratingEventId, setRatingEventId] = useState<string | null>(null)
   const pendingTrayRef = useRef<HTMLElement | null>(null)
   const loadRequest = useRef(0)
   const ready = !authLoading && profile?.membership_status === 'approved' && !profile.must_change_password
@@ -444,18 +450,30 @@ export default function CalendarPage() {
       extendedProps: { kind: 'availability' },
     }))
 
+    const completedIds = new Set(data.completedActivities.map((event) => event.id))
+    const pendingById = new Map(data.backlogEvents.map((event) => [event.id, event]))
+    const votingEvents: CalendarEventItem[] = data.votingDates.flatMap((date) => {
+      const proposal = pendingById.get(date.event_id)
+      if (!proposal) return []
+      return [{
+        id: 'vote-' + date.id, title: proposal.title, start: date.starts_at, end: date.ends_at,
+        backgroundColor: 'var(--agenda-warning-bg)', borderColor: 'var(--agenda-warning)',
+        textColor: 'var(--agenda-warning)', display: 'block', interactive: true,
+        extendedProps: { kind: 'voting', eventId: proposal.id, optionId: date.id, startsAt: date.starts_at },
+      }]
+    })
     const eventItems: CalendarEventItem[] = data.scheduledEvents.map((event: ScheduledEvent) => ({
       id: `event-${event.id}`,
       title: event.title,
       start: event.starts_at,
       end: event.ends_at,
-      backgroundColor: event.status === 'completed' ? 'var(--agenda-hover)' : 'var(--agenda-selection)',
-      borderColor: event.status === 'completed' ? 'var(--agenda-muted)' : 'var(--agenda-blue)',
+      backgroundColor: completedIds.has(event.id) ? 'var(--agenda-hover)' : 'var(--agenda-selection)',
+      borderColor: completedIds.has(event.id) ? 'var(--agenda-muted)' : 'var(--agenda-blue)',
       textColor: 'var(--agenda-text)',
       display: 'block',
       extendedProps: {
         kind: 'scheduled',
-        watched: event.status === 'completed',
+        watched: completedIds.has(event.id),
         eventId: event.id,
         category: event.category,
         location: event.location,
@@ -463,8 +481,8 @@ export default function CalendarPage() {
       },
     }))
 
-    return [...eventItems, ...availabilityEvents]
-  }, [data.scheduledEvents, availabilityByDay])
+    return [...eventItems, ...votingEvents, ...availabilityEvents]
+  }, [data.scheduledEvents, data.completedActivities, data.backlogEvents, data.votingDates, availabilityByDay])
 
   // Disponibilidad de todos los miembros para la fecha elegida.
   const selectedDaySlots = useMemo(() => {
@@ -639,13 +657,15 @@ export default function CalendarPage() {
     ? data.backlogEvents.find((item) => item.id === proposalTarget.eventId)
     : undefined
 
+  const activeRatingEvent = data.completedActivities.find((activity) => activity.id === ratingEventId)
+
   const activeScheduledEvent = useMemo(
     () =>
       scheduledModalEventId
         ? (data.scheduledEvents.find((item) => item.id === scheduledModalEventId)
-          ?? data.watchedMovies.find((item) => item.id === scheduledModalEventId) ?? null)
+          ?? data.completedActivities.find((item) => item.id === scheduledModalEventId) ?? null)
         : null,
-    [scheduledModalEventId, data.scheduledEvents, data.watchedMovies],
+    [scheduledModalEventId, data.scheduledEvents, data.completedActivities],
   )
 
   if (authLoading) {
@@ -688,12 +708,15 @@ export default function CalendarPage() {
     event: { extendedProps: Record<string, unknown> }
   }) {
     const kind = String(info.event.extendedProps.kind ?? '')
-    if (kind !== 'scheduled') return
-
-    const eventId = info.event.extendedProps.eventId
-    if (typeof eventId === 'string' && eventId.length > 0) {
-      setScheduledModalEventId(eventId)
+    const { eventId, optionId, startsAt } = info.event.extendedProps
+    if (typeof eventId !== 'string' || !eventId) return
+    if (kind === 'voting' && typeof startsAt === 'string' && typeof optionId === 'string') {
+      const start = new Date(startsAt)
+      setProposalTarget({
+        mode: 'vote', eventId, focusOptionId: optionId, initialDate: dateKey(start), initialStartTime: localTime(start),
+      })
     }
+    if (kind === 'scheduled') setScheduledModalEventId(eventId)
   }
 
   function handleProposalCreated(created: CreatedProposalResult) {
@@ -1134,18 +1157,21 @@ export default function CalendarPage() {
             ))}
           </div>
         )}
-        {data.watchedMovies.length > 0 && (
-          <section className="agenda-movie-history" aria-labelledby="watched-movies-title">
-            <h2 id="watched-movies-title">Películas vistas</h2>
+        <section className="agenda-movie-history" aria-labelledby="activity-history-title">
+          <h2 id="activity-history-title">Actividades realizadas</h2>
+          {data.completedActivities.length === 0 ? (
+            <p className="agenda-empty-small">Aún no hay actividades realizadas.</p>
+          ) : (
             <div className="agenda-pending-list">
-              {data.watchedMovies.map((movie) => (
-                <BacklogEventCard key={movie.id} event={movie} currentUserId={user.id}
-                  creator={movie.created_by ? membersById.get(movie.created_by) : undefined}
-                  onAction={() => setScheduledModalEventId(movie.id)} />
+              {data.completedActivities.map((activity) => (
+                <BacklogEventCard key={activity.id} event={activity} currentUserId={user.id}
+                  creator={activity.created_by ? membersById.get(activity.created_by) : undefined}
+                  membersById={membersById} onRate={() => setRatingEventId(activity.id)}
+                  onAction={() => setScheduledModalEventId(activity.id)} />
               ))}
             </div>
-          </section>
-        )}
+          )}
+        </section>
       </section>
 
       <ProposalModal
@@ -1169,9 +1195,12 @@ export default function CalendarPage() {
             setProposalSuccessMessage(status === 'completed' ? 'Película registrada como vista.' : 'Actividad programada.')
             void refreshData()
           }}
-          onVote={(date, time) => setProposalTarget({
-            mode: 'vote', eventId: activeProposal.id, initialDate: date || selectedDate, initialStartTime: time,
-          })}
+          onVote={(iso) => {
+            setProposalTarget(null)
+            selectMiniDate(santiagoDay(new Date(iso)))
+            setProposalSuccessMessage('Fecha abierta a votación.')
+            void refreshData()
+          }}
         />
       )}
 
@@ -1179,7 +1208,8 @@ export default function CalendarPage() {
         <CoordinationModal
           key={`${activeProposal.id}-${proposalTarget?.initialDate ?? ''}-${proposalTarget?.initialStartTime ?? ''}`}
           event={activeProposal}
-          initialDate={proposalTarget?.initialDate ?? selectedDate}
+          focusOptionId={proposalTarget.focusOptionId}
+          initialDate={proposalTarget.initialDate ?? selectedDate}
           initialStartTime={proposalTarget?.initialStartTime ?? null}
           membersById={membersById}
           availability={data.availability}
@@ -1196,10 +1226,20 @@ export default function CalendarPage() {
         />
       )}
 
+      {activeRatingEvent && (
+        <ActivityRatingModal activity={activeRatingEvent} userId={user.id}
+          onClose={() => setRatingEventId(null)} onSaved={() => {
+            setRatingEventId(null)
+            setProposalSuccessMessage('Valoración guardada.')
+            void refreshData()
+          }} />
+      )}
+
       {activeScheduledEvent && (
         <ScheduledEventModal
           key={activeScheduledEvent.id}
           event={activeScheduledEvent}
+          completed={data.completedActivities.some((activity) => activity.id === activeScheduledEvent.id)}
           membersById={membersById}
           currentUserId={user.id}
           isAdmin={profile.role === 'admin'}

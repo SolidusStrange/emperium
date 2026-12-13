@@ -5,9 +5,9 @@
  */
 
 import { useState } from 'react'
-import { CalendarPlus, ExternalLink, GripVertical, Trash2 } from 'lucide-react'
+import { CalendarPlus, ExternalLink, GripVertical, Star, Trash2 } from 'lucide-react'
 
-import MemberIdentity from './MemberIdentity'
+import MemberIdentity, { MemberAvatar } from './MemberIdentity'
 import CategoryIcon from './CategoryIcon'
 import {
   categoryLabel,
@@ -15,14 +15,16 @@ import {
   getSafeExternalHref,
   formatSantiagoDateTime,
 } from '../lib/eventHelpers'
-import type { BacklogEvent, CalendarMember, ScheduledEvent } from '../types/calendar'
+import type { BacklogEvent, CalendarMember, CompletedActivity } from '../types/calendar'
 
 interface BacklogEventCardProps {
-  event: BacklogEvent | ScheduledEvent
+  event: BacklogEvent | CompletedActivity
   creator?: CalendarMember
   currentUserId: string
   onAction: () => void
   onRemove?: () => void
+  onRate?: () => void
+  membersById?: ReadonlyMap<string, CalendarMember>
   removing?: boolean
 }
 
@@ -32,6 +34,8 @@ export default function BacklogEventCard({
   currentUserId,
   onAction,
   onRemove,
+  onRate,
+  membersById,
   removing = false,
 }: BacklogEventCardProps) {
   const [imageError, setImageError] = useState(false)
@@ -39,7 +43,13 @@ export default function BacklogEventCard({
   const safeHref = getSafeExternalHref(event.external_url)
   const isCreator = event.created_by === currentUserId
   const pending = 'open_options_count' in event ? event : null
-  const watched = 'starts_at' in event ? event : null
+  const watched = 'ratings' in event ? event : null
+  const ratings = watched?.ratings ?? []
+  const average = ratings.length
+    ? (ratings.reduce((sum, item) => sum + item.rating, 0) / ratings.length).toLocaleString('es-CL', {
+        minimumFractionDigits: 1, maximumFractionDigits: 1,
+      })
+    : null
 
   return (
     <article
@@ -97,7 +107,7 @@ export default function BacklogEventCard({
         {creator && <MemberIdentity member={creator} />}
 
         {watched && <div className="agenda-pending-card__meta-row">
-          <span className="agenda-watched-label">Vista</span>
+          <span className="agenda-watched-label">Realizada</span>
           <small>{formatSantiagoDateTime(watched.starts_at)}</small>
         </div>}
         {pending && <div className="agenda-pending-card__meta-row">
@@ -107,11 +117,10 @@ export default function BacklogEventCard({
             {coordinationLabel(event.coordination_status)}
           </span>
           <small>
-            Quorum {event.quorum}
             {pending.open_options_count > 0 &&
-              ` · ${pending.open_options_count} ${pending.open_options_count === 1 ? 'fecha' : 'fechas'}`}
+              pending.open_options_count + (pending.open_options_count === 1 ? ' fecha' : ' fechas')}
             {pending.unique_voters_count > 0 &&
-              ` · ${pending.unique_voters_count} ${pending.unique_voters_count === 1 ? 'voto' : 'votos'}`}
+              ' · ' + pending.unique_voters_count + (pending.unique_voters_count === 1 ? ' votante' : ' votantes')}
           </small>
         </div>}
 
@@ -127,6 +136,12 @@ export default function BacklogEventCard({
             <CalendarPlus size={12} />
             {watched ? 'Ver detalle' : 'Programar'}
           </button>
+
+          {watched && onRate && (
+            <button type="button" className="agenda-pending-card__program-btn" onClick={onRate}>
+              <Star size={13} /> {ratings.some((item) => item.user_id === currentUserId) ? 'Cambiar nota' : 'Valorar'}
+            </button>
+          )}
 
           {pending && onRemove && (
             <button type="button" className="agenda-icon-button agenda-remove-proposal"
@@ -151,6 +166,27 @@ export default function BacklogEventCard({
           )}
         </div>
       </div>
+      {watched && (
+        <aside className="agenda-activity-ratings" aria-label="Valoraciones">
+          {ratings.length > 0 ? (
+            <>
+              <ul className="agenda-activity-ratings__list">
+                {ratings.map(({ user_id, rating }) => {
+                  const member = membersById?.get(user_id)
+                  const label = member?.display_name ?? 'Miembro'
+                  return (
+                    <li key={user_id} aria-label={label + ', ' + rating + ' de 10'} title={label}>
+                      <MemberAvatar member={member ?? { display_name: label, avatar_url: null, color: null }} size="small" />
+                      <strong>{rating}</strong>
+                    </li>
+                  )
+                })}
+              </ul>
+              <span className="agenda-activity-ratings__average">Promedio <strong>{average}/10</strong></span>
+            </>
+          ) : <span className="agenda-empty-small">Sin valoraciones</span>}
+        </aside>
+      )}
     </article>
   )
 }

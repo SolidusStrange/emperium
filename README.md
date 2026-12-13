@@ -8,8 +8,8 @@ Emperium es una agenda privada para grupos de amigos. Sirve para proponer qué v
 
 - **Compartir disponibilidad.** Cada miembro registra sus bloques en horario de Santiago. El calendario muestra un avatar por persona y día. Los horarios y las coincidencias se consultan en el panel lateral. La disponibilidad de los días anteriores se oculta de la vista.
 - **Proponer actividades.** Las películas y los videojuegos se pueden buscar en TMDB y Steam. Los datos rellenan un formulario editable que también admite carga manual y una portada propia. Las sugerencias se publican en la bandeja en cuanto se guardan.
-- **Acordar una fecha.** Cualquier miembro activo puede arrastrar una sugerencia al día deseado, elegir una fecha desde **Programar** o retirar una sugerencia de la bandeja. La coordinación por votación queda disponible como opción. Una vez programada, se habilita la confirmación de asistencia. Los administradores también pueden registrar funciones de cine que ya pasaron.
-- **Consultar el historial.** Las películas marcadas como vistas aparecen en gris en el calendario y en la bandeja de historial. Si está configurado el bot de Discord, se puede publicar una actividad programada y actualizar su mensaje.
+- **Acordar una fecha.** Cualquier miembro activo puede arrastrar una sugerencia al día deseado, elegir una fecha desde **Programar** o retirar una sugerencia de la bandeja. Al abrir una votación, cada fecha propuesta aparece en amarillo. Todos los miembros activos pueden votar y la fecha más votada se elige sin exigir un mínimo de participación. La programación directa sigue disponible.
+- **Consultar el historial.** Las actividades programadas entran al historial al terminar. En **Actividades realizadas**, cada miembro puede dar una nota del 1 al 10 y ver el promedio y las notas del grupo. Los administradores también pueden registrar funciones de cine que ya pasaron. Si está configurado el bot de Discord, se puede publicar una actividad programada y actualizar su mensaje.
 - **Gestionar una comunidad privada.** Las cuentas se crean desde Administración. Los miembros habilitados cambian su contraseña temporal al ingresar y pueden recortar y ampliar su avatar desde el perfil.
 
 ## Cómo se construyó
@@ -58,7 +58,7 @@ Abre la URL de Vite, normalmente [localhost:5173](http://localhost:5173/). Usa `
 
 ### Base de datos
 
-Esta copia contiene las migraciones **007 a 013**. Para empezar desde una base vacía, recupera primero las migraciones 001 a 006 del proyecto original, incluida `006_calendar_coordination_fixed.sql`. En un proyecto existente, revisa cuáles se aplicaron y ejecuta las pendientes en orden. Si usaste SQL Editor para las anteriores, reconcilia el historial antes de usar `supabase db push`.
+Esta copia contiene las migraciones **007 a 014**. Para empezar desde una base vacía, recupera primero las migraciones 001 a 006 del proyecto original, incluida `006_calendar_coordination_fixed.sql`. En un proyecto existente, revisa cuáles se aplicaron y ejecuta las pendientes en orden. Si usaste SQL Editor para las anteriores, reconcilia el historial antes de usar `supabase db push`.
 
 | Migración | Cambio |
 | --- | --- |
@@ -69,6 +69,7 @@ Esta copia contiene las migraciones **007 a 013**. Para empezar desde una base v
 | 011 | Estado de publicación en Discord e identificadores del mensaje. |
 | 012 | Programación administrativa de películas y marcado de vistas. |
 | 013 | Publicación directa en la bandeja, programación y retiro por miembros activos. Migra las sugerencias que esperaban aprobación. Aplica esta migración antes de desplegar el frontend que usa la bandeja compartida. |
+| 014 | Cierre de votaciones sin mínimo y valoraciones únicas por miembro y actividad terminada. Aplica esta migración antes de desplegar el frontend con valoraciones. |
 
 ### Funciones e integraciones
 

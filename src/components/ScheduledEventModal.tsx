@@ -45,6 +45,7 @@ import type {
 
 interface ScheduledEventModalProps {
   event: ScheduledEvent
+  completed: boolean
   membersById: Map<string, CalendarMember>
   currentUserId: string
   isAdmin: boolean
@@ -54,6 +55,7 @@ interface ScheduledEventModalProps {
 
 export default function ScheduledEventModal({
   event,
+  completed,
   membersById,
   currentUserId,
   isAdmin,
@@ -223,7 +225,7 @@ export default function ScheduledEventModal({
           <div className="agenda-coord-hero">
             {showCoverImage ? (
               <img
-                className={"agenda-coord-hero__cover" + (watched ? " is-watched" : "")}
+                className={"agenda-coord-hero__cover" + (completed ? " is-watched" : "")}
                 src={currentEvent.cover_url as string}
                 alt={`Portada de ${currentEvent.title}`}
                 onError={() => setImageError(true)}
@@ -238,7 +240,7 @@ export default function ScheduledEventModal({
             )}
             <div>
               <p className="agenda-eyebrow">
-                {watched ? 'PELÍCULA VISTA' : 'EVENTO PROGRAMADO · ' + categoryLabel(currentEvent.category).toUpperCase()}
+                {completed ? 'ACTIVIDAD REALIZADA' : 'EVENTO PROGRAMADO · ' + categoryLabel(currentEvent.category).toUpperCase()}
               </p>
               <h2 id={titleId}>{currentEvent.title}</h2>
               <div className="agenda-coord-hero__meta">
@@ -254,9 +256,6 @@ export default function ScheduledEventModal({
                     <MapPin size={11} /> {currentEvent.location}
                   </span>
                 )}
-                <span className="agenda-coord-pill">
-                  Quorum: {currentEvent.quorum}
-                </span>
                 {safeHref && (
                   <a
                     href={safeHref}
@@ -323,7 +322,7 @@ export default function ScheduledEventModal({
               </span>}
             </div>
 
-            {watched ? <p className="agenda-coord-hint">Historial de asistencia.</p> : <>
+            {completed ? <p className="agenda-coord-hint">Historial de asistencia.</p> : <>
             <p className="agenda-coord-hint">
               Tu respuesta aquí confirma asistencia al evento programado y es independiente de tu disponibilidad horaria o votación previa.
             </p>

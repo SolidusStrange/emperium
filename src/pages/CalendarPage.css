@@ -2212,7 +2212,19 @@
   border-top: 1px solid var(--agenda-border);
 }
 .agenda-movie-history h2 { margin: 0 0 var(--space-md); font-size: 1rem; }
-.agenda-pending-card.is-watched { cursor: default; filter: grayscale(1); }
+.agenda-pending-card.is-watched {
+  cursor: default;
+  width: 440px;
+  min-width: 390px;
+  background: var(--agenda-panel-alt);
+}
+.agenda-pending-card.is-watched :is(.agenda-pending-card__cover, .agenda-pending-card__cover-media) {
+  filter: grayscale(1);
+}
+.agenda-pending-card.is-watched .agenda-pending-card__footer {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
 .agenda-coord-hero__cover.is-watched,
 .agenda-calendar-frame [role="button"]:has(.calendar-event.is-watched),
 .calendar-event.is-watched { filter: grayscale(1); }
@@ -2263,3 +2275,81 @@
   min-height: 34px;
 }
 .agenda-remove-proposal:hover { color: var(--agenda-danger); }
+
+.calendar-event.is-voting {
+  color: var(--agenda-warning);
+  background: var(--agenda-warning-bg);
+  border-inline-start: 2px solid var(--agenda-warning);
+}
+.calendar-event__vote-label {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: .76em;
+}
+.agenda-activity-ratings {
+  align-self: stretch;
+  min-width: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  border-inline-start: 1px solid var(--agenda-border);
+  padding: var(--space-sm);
+  font-size: 11px;
+}
+.agenda-activity-ratings__list {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agenda-activity-ratings__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+.agenda-activity-ratings__average { margin-top: auto; color: var(--agenda-muted); }
+.agenda-activity-ratings__average strong { color: var(--agenda-text); white-space: nowrap; }
+.agenda-rating-fieldset {
+  min-width: 0;
+  padding: var(--space-sm) 0;
+  margin: 0;
+  border: 0;
+}
+.agenda-rating-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.agenda-rating-scale label {
+  position: relative;
+  cursor: pointer;
+}
+.agenda-rating-scale input {
+  position: absolute;
+  opacity: 0;
+}
+.agenda-rating-scale span {
+  min-height: var(--control-height);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--agenda-border);
+  border-radius: var(--radius-control);
+}
+.agenda-rating-scale input:checked + span {
+  background: var(--agenda-selection);
+  border-color: var(--agenda-blue);
+}
+.agenda-rating-scale input:focus-visible + span {
+  outline: 2px solid var(--agenda-accent-soft);
+  outline-offset: 1px;
+}
+@media (max-width: 670px) {
+  .agenda-pending-card.is-watched { width: min(390px, 88vw); min-width: 290px; }
+  .agenda-pending-card.is-watched :is(.agenda-pending-card__cover, .agenda-pending-card__cover-media) {
+    width: 64px;
+    flex-basis: 64px;
+  }
+  .calendar-event__vote-label { display: none; }
+}
