@@ -1,173 +1,107 @@
-# Agenda Social — guía de personalización CSS
+# Personalizar el CSS de Emperium
 
-Esta guía acompaña el código comentado. Está pensada para modificar la apariencia sin cambiar la lógica de React o Supabase.
+La interfaz usa CSS propio y un tema compartido. Para cambiar la apariencia, empieza por las variables globales. Usa las hojas de cada pantalla para ajustar tamaños, distribución y estados de componentes concretos.
 
-## 1. Dónde editar estilos
+## Dónde editar
 
-| Archivo | Qué controla |
-|---|---|
-| `src/index.css` | Fuente general, fondo base de la app, reset y foco de teclado. |
-| `src/App.css` | Login, cambio de contraseña, dashboard, tarjetas y botones comunes. |
-| `src/pages/AdminPage.css` | Panel administrativo de miembros, estados y acciones. |
-| `src/pages/CalendarPage.css` | Tema oscuro, calendario, panel lateral, disponibilidad, coincidencias y bandeja inferior. |
+| Archivo | Qué puedes cambiar |
+| --- | --- |
+| [`src/index.css`](src/index.css) | Tema global, tipografía, estados de foco, avatares, barras de miembro y editor de recorte. |
+| [`src/App.css`](src/App.css) | Inicio de sesión, cambio de contraseña, perfil y botones de esas pantallas. |
+| [`src/pages/CalendarPage.css`](src/pages/CalendarPage.css) | Calendario, navegación, disponibilidad, bandeja, historial y modales de actividades. |
+| [`src/pages/AdminPage.css`](src/pages/AdminPage.css) | Panel de administración, propuestas pendientes, listado de miembros y etiquetas de estado. |
+| [`public/emperium-logo.png`](public/emperium-logo.png) | Archivo del logotipo transparente, usado como marca y favicon. |
 
-## 2. Paleta del calendario
+Los textos de la interfaz viven en TSX. Por ejemplo, para cambiar el ejemplo que aparece dentro del campo **Título**, busca `proposal-title` en [`ProposalModal.tsx`](src/components/ProposalModal.tsx) y edita su atributo `placeholder`.
 
-Al comienzo de `CalendarPage.css`, dentro de `.agenda-app`, se encuentran los tokens principales:
+## Cambiar el tema
+
+Modifica los valores dentro de `:root` en [`src/index.css`](src/index.css).
+
+| Variables | Controlan |
+| --- | --- |
+| `--agenda-bg`, `--agenda-panel`, `--agenda-panel-alt` | Fondo general, paneles y superficies secundarias. |
+| `--agenda-text`, `--agenda-muted`, `--agenda-disabled` | Texto principal, auxiliar y atenuado. |
+| `--agenda-border`, `--agenda-border-strong` | Separadores y bordes destacados. |
+| `--agenda-blue`, `--agenda-accent-soft`, `--agenda-on-accent` | Color de acento, realce y texto sobre el acento. `--agenda-blue` usa lavanda actualmente. |
+| `--agenda-selection`, `--agenda-hover` | Selección y fondo al pasar el cursor. |
+| `--agenda-success`, `--agenda-warning`, `--agenda-danger` y sus pares `-bg` | Texto y superficies de los estados. |
+| `--font-ui`, `--space-xs` a `--space-xl` | Tipografía base y escala común de espaciado. |
+| `--radius-control`, `--radius-panel`, `--radius-card`, `--control-height` | Radios de controles, paneles y tarjetas, y altura de controles compartidos. |
+| `--agenda-overlay`, `--agenda-modal-shadow` | Velo y sombra de los modales. |
+
+Por ejemplo, puedes probar un acento más cálido reemplazando estas cuatro declaraciones del bloque existente:
 
 ```css
-.agenda-app {
-  --agenda-bg: #101214;
-  --agenda-panel: #191d21;
-  --agenda-panel-alt: #20262c;
-  --agenda-border: #303840;
-  --agenda-muted: #a1aab5;
-  --agenda-text: #edf1f5;
-  --agenda-blue: #4a83df;
+--agenda-blue: #e6ad58;
+--agenda-accent-soft: #ffd99b;
+--agenda-on-accent: #2c1c08;
+--agenda-selection: #49351f;
+```
+
+Revisa juntos el fondo del botón, su texto, el foco de teclado y el día seleccionado al cambiar el acento. La fuente `Inter` se usa cuando está disponible en el dispositivo; la lista de `--font-ui` tiene alternativas del sistema.
+
+## Calendario y diseño adaptable
+
+Abre [`CalendarPage.css`](src/pages/CalendarPage.css) y busca **Distribución principal y altura del calendario** para encontrar las reglas de escritorio que prevalecen sobre las primeras definiciones del archivo.
+
+| Selector | Ajuste |
+| --- | --- |
+| `.agenda-topbar` | Altura, espaciado y columnas de la barra superior. |
+| `.agenda-body` | Anchos de las columnas. En escritorio usa `200px minmax(0, 1fr) 270px` para navegación, calendario flexible y disponibilidad. |
+| `.agenda-calendar-frame` | Altura, fondo, borde y variables visuales del tema de FullCalendar. |
+| `.agenda-day.is-today`, `.agenda-day.is-selected` | Fondo del día actual y contorno del seleccionado. |
+| `.agenda-day-lane.is-selected`, `.agenda-day-header.is-selected` | Selección en las vistas semanal y diaria. |
+| `.calendar-event--scheduled` | Presentación de una actividad programada dentro de la celda. |
+| `.calendar-availability .member-avatar` | Avatar de disponibilidad en una celda. Actualmente mide 25 px en escritorio y 22 px hasta 670 px. |
+
+FullCalendar usa su tema clásico con variables `--fc-classic-*` en `.agenda-calendar-frame`. Los nombres `agenda-day`, `agenda-day-lane` y `agenda-day-header` los asignan los hooks de [`CalendarPage.tsx`](src/pages/CalendarPage.tsx). La altura visual se ajusta en CSS. El rango visible del día y la duración de cada bloque usan `slotMinTime`, `slotMaxTime` y `slotDuration` en TSX.
+
+### Qué revisar al cambiar anchos
+
+- **Hasta 1180 px.** Se estrechan las columnas laterales.
+- **Hasta 960 px.** La disponibilidad baja debajo del calendario.
+- **Hasta 670 px.** Entra la navegación móvil y los paneles se muestran con `.is-open`. Hay ajustes adicionales a 620 px, sobre todo para modales y controles compactos.
+- **Administración y acceso.** Administración usa 680 px y `App.css` tiene ajustes a 480 px.
+
+Si editas una propiedad repetida, usa **Estilos** o **Computed** en el inspector para ver cuál está ganando a ese ancho antes de agregar otra regla.
+
+## Cambios frecuentes por pantalla
+
+| Quiero cambiar… | Busca esto |
+| --- | --- |
+| El tamaño de **Emperium** y del logo al iniciar sesión | `.auth-card > .brand` y `.auth-card > .brand .emperium-logo` en `App.css`. |
+| El ancho o el relleno de la tarjeta de acceso | `.auth-card` en `App.css`. |
+| La forma de los campos y su foco | `.input-wrapper` en `App.css`, y las reglas de `.agenda-modal__field` en `CalendarPage.css` para los modales. |
+| El tamaño del avatar de perfil o del editor | `.avatar-settings .member-avatar`, `.avatar-crop` y `.avatar-crop__viewport` en `index.css`. |
+| Los horarios del grupo y las coincidencias | `.agenda-my-slots`, `.agenda-overlaps` y `.agenda-availability-toggle > summary` en `CalendarPage.css`. El estado abierto inicial se define con `open` en los elementos `details` de `CalendarPage.tsx`. |
+| El tamaño y el espaciado de las tarjetas pendientes | `.agenda-pending-list`, `.agenda-pending-card` y `.agenda-pending-card__cover-media` en `CalendarPage.css`. |
+| El aspecto de las películas vistas | `.agenda-movie-history`, `.agenda-pending-card.is-watched` y `.calendar-event.is-watched` en `CalendarPage.css`. |
+| El ancho de una ventana de coordinación | `.agenda-modal` y `.agenda-modal--wide` en `CalendarPage.css`. |
+| Las etiquetas y filas de Administración | `.admin-member-row`, `.admin-status` y `.admin-password-status` en `AdminPage.css`. |
+
+El color individual se guarda en `profiles.color` y el componente lo transmite a CSS con `--member-color`. Para cambiar el tamaño, borde o separación visual de todos los avatares, edita `.member-avatar` o `.member-identity` en `index.css`. El color asignado a cada persona depende del perfil y de la paleta de la base.
+
+### Ejemplo: avatares más grandes solo en el calendario
+
+En `CalendarPage.css`, ajusta el ancho y el alto en la regla existente y en la variante de móvil.
+
+```css
+.calendar-availability .member-avatar {
+  width: 28px;
+  height: 28px;
+}
+
+@media (max-width: 670px) {
+  .calendar-availability .member-avatar {
+    width: 23px;
+    height: 23px;
+  }
 }
 ```
 
-| Variable | Uso |
-|---|---|
-| `--agenda-bg` | Fondo general del calendario. |
-| `--agenda-panel` | Superficies de paneles. |
-| `--agenda-panel-alt` | Tarjetas y superficies secundarias. |
-| `--agenda-border` | Bordes y separadores. |
-| `--agenda-muted` | Texto auxiliar. |
-| `--agenda-text` | Texto principal. |
-| `--agenda-blue` | Acento azul principal. |
+## Ver y publicar un cambio
 
-Algunos tonos de botones, estados y selección siguen definidos directamente en los selectores. Para mantener un tema coherente, cambia primero los tokens y después los colores específicos que se describen abajo.
-
-### Colores de selección y día actual
-
-En `CalendarPage.css`:
-
-- `.agenda-day-selected`: fondo y contorno del día seleccionado.
-- `.agenda-day-number-selected`: círculo azul del número seleccionado.
-- `.agenda-day-today`: fondo sutil del día actual.
-- `.agenda-day-number-today`: círculo dorado del día actual.
-- `.agenda-day-lane-selected` y `.agenda-day-header-selected`: selección de las vistas semanal y diaria.
-
-La selección viene desde `CalendarPage.tsx` mediante hooks de clase de FullCalendar 7. Si cambias esos nombres en TSX, actualiza también los selectores CSS correspondientes.
-
-## 3. Layout del calendario
-
-En `CalendarPage.css`:
-
-| Selector | Qué modificar |
-|---|---|
-| `.agenda-topbar` | Alto de la barra superior (`min-height`) y espaciado. |
-| `.agenda-body` | Columnas principales. Actualmente `228px minmax(0, 1fr) 274px`: barra izquierda, calendario flexible, panel derecho. |
-| `.agenda-sidebar` | Espaciado y ancho visual de la zona izquierda; el ancho real se controla en `.agenda-body`. |
-| `.agenda-calendar-area` | Padding de la zona central. |
-| `.agenda-calendar-frame` | Altura mínima y borde del calendario. |
-| `.agenda-availability-panel` | Padding y separación del panel derecho. |
-| `.agenda-pending-tray` | Espaciado y fondo de la bandeja inferior. |
-
-### Tamaño de celdas y vistas
-
-- `.agenda-app .fc .fc-daygrid-day-frame`: altura mínima de celdas en vista mensual.
-- `.agenda-app .fc .fc-timegrid-slot`: altura visual de cada bloque horario en semana/día.
-- `.mini-calendar__day`: altura de cada número del mini calendario.
-
-## 4. Avatares y colores de miembros
-
-Los colores de las personas se guardan en `profiles.color`; no se deben asignar manualmente desde CSS para cada miembro.
-
-Tamaños visuales:
-
-- `.agenda-avatar--normal`: avatar mediano.
-- `.agenda-avatar--small`: avatar compacto.
-- `.calendar-event__avatar`: avatar dentro de un bloque de disponibilidad de FullCalendar.
-
-Si quieres que los avatares destaquen más, modifica el `width`, `height`, `flex-basis` y `font-size` de esas clases. Ten presente que la altura de evento en el calendario puede limitar cuánto contenido cabe.
-
-## 5. Formulario de disponibilidad
-
-Los selectores principales son:
-
-- `.agenda-availability-form`: separación general del formulario.
-- `.agenda-availability-form label`: tamaño y color de etiquetas.
-- `.agenda-availability-form input`: alto, fondo, borde y tipografía de campos.
-- `.agenda-time-fields`: distribución de los campos Desde/Hasta.
-- `.agenda-primary-button`: botón Guardar disponibilidad.
-- `.agenda-inline-message--error` y `.agenda-inline-message--success`: mensajes de validación.
-
-Para hacer los controles más grandes, cambia `height` de los inputs y `min-height` del botón. Si aumentas los tamaños, revisa el ancho del panel derecho para evitar desbordes.
-
-## 6. Coincidencias de disponibilidad
-
-Las coincidencias se presentan con:
-
-- `.agenda-overlaps`: sección general.
-- `.agenda-overlaps__count`: contador de intervalos comunes.
-- `.agenda-overlaps__list`: separación vertical de resultados.
-- `.agenda-overlap`: tarjeta de una franja coincidente.
-- `.agenda-overlap__heading`: horario y cantidad de personas.
-- `.agenda-overlap__member`: fila de cada miembro.
-
-Los estilos de estas clases son globales (escritorio y móvil). No los coloques dentro de un `@media (max-width: 620px)` salvo que el ajuste sea intencionalmente exclusivo de móvil.
-
-## 7. Bandeja de actividades pendientes
-
-En `CalendarPage.css`:
-
-- `.agenda-pending-heading`: título y contador.
-- `.agenda-pending-empty`: estado vacío.
-- `.agenda-pending-list`: fila horizontal desplazable.
-- `.agenda-pending-card`: tarjeta individual. `width` y `min-width` definen su ancho.
-- `.agenda-pending-card__cover`: portada/placeholder; ahora mismo el frontend aún no carga portadas desde Storage.
-- `.agenda-pending-card__content`: textos de la propuesta.
-
-La bandeja ya consulta eventos aprobados no programados, pero el formulario de propuesta y la subida de imágenes todavía están pendientes de desarrollo.
-
-## 8. Panel administrativo
-
-En `AdminPage.css`:
-
-- `.admin-page`: ancho máximo general (`1120px`).
-- `.admin-section`: tarjetas del panel.
-- `.admin-create-form`: columnas del formulario.
-- `.admin-member-row`: distribución de cada usuario.
-- `.admin-status`: etiqueta de membresía.
-- `.admin-password-status`: etiqueta del estado de contraseña.
-- `.status-approved` / `.password-ready`: verde.
-- `.status-pending` / `.password-pending`: amarillo.
-- `.status-suspended` / `.status-rejected`: rojo.
-- `.action-suspend`, `.action-reactivate`, `.action-reset`: colores de botones de acción.
-
-El panel administrativo usa un tema claro, distinto del calendario oscuro.
-
-## 9. Login y dashboard
-
-En `App.css`:
-
-- `.auth-card`, `.status-card`: ancho máximo, padding, borde y sombra.
-- `.brand`: nombre y marca.
-- `.primary-button`: botón azul principal.
-- `.secondary-button`: botón secundario.
-- `.input-wrapper`: caja de los campos de correo y contraseña.
-- `.profile-avatar`: tamaño de avatar del dashboard.
-
-## 10. Diseño responsive
-
-`CalendarPage.css` usa estos breakpoints:
-
-- `1180px`: reduce los anchos de columnas laterales.
-- `900px`: el panel de disponibilidad baja debajo del calendario.
-- `620px`: layout vertical móvil; los filtros de miembros se ocultan para ahorrar espacio.
-
-`AdminPage.css` usa `680px` y `App.css` usa `480px`.
-
-Después de modificar CSS, guarda y deja que Vite aplique HMR. Si el navegador conserva estilos antiguos, recarga con `Ctrl + F5`.
-
-## 11. Recomendación para personalizar con seguridad
-
-1. Cambiar un grupo de estilos por vez.
-2. Guardar y revisar escritorio.
-3. Revisar también un ancho móvil (por ejemplo, 390px).
-4. Ejecutar `npm run build` para comprobar que no se afectó el proyecto.
-5. No renombrar clases CSS sin cambiar la clase correspondiente en JSX/TSX.
-
-Los comentarios del código señalan las secciones principales y los valores de personalización más habituales.
+1. Ejecuta `npm run dev` y abre la URL local. El inspector sirve para probar valores temporalmente y buscar el archivo y el selector que los definen.
+2. Guarda el ajuste en el archivo fuente. Revisa el calendario en escritorio y a **390 px**, incluidas celdas con varios avatares, los paneles plegables y los modales.
+3. Ejecuta `npm run build`. Para ver el cambio online, súbelo a `main` y vuelve a ejecutar **Publicar Emperium en GitHub Pages**. La página publicada usa los archivos compilados de la última ejecución.

@@ -674,7 +674,7 @@ export default function CoordinationModal({
                     id="coord-location"
                     type="text"
                     maxLength={EVENT_LOCATION_MAX_LENGTH}
-                    placeholder="Ej. Casa de Tomás / Discord / Cine"
+                    placeholder="Ej. Donde el Yonah / Discord / Cine"
                     value={locationInput}
                     onChange={(e) => setLocationInput(e.target.value)}
                     disabled={isBusy}

@@ -936,7 +936,7 @@ export default function CalendarPage() {
               id="availability-note"
               type="text"
               maxLength={500}
-              placeholder="Ej. Después del trabajo"
+              placeholder="Ej. Después de la pega"
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />

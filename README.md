@@ -1,69 +1,77 @@
 # Emperium
 
-Agenda privada para coordinar actividades de un grupo. Combina React, TypeScript y FullCalendar 7 con Supabase Auth, PostgreSQL, Storage y Edge Functions. Las fechas del calendario y de Discord se muestran en `America/Santiago`.
+Emperium es una agenda privada para grupos de amigos. Sirve para proponer qué ver, jugar o hacer, encontrar un horario común y guardar un historial de los planes que se realizaron.
+
+[Abrir Emperium](https://solidusstrange.github.io/emperium/) · [Guía de personalización CSS](GUIA_PERSONALIZACION_CSS.md)
+
+## Qué se puede hacer
+
+- **Compartir disponibilidad.** Cada miembro registra sus bloques en horario de Santiago. El calendario muestra un avatar por persona y día. Los horarios y las coincidencias se consultan en el panel lateral. La disponibilidad de los días anteriores se oculta de la vista.
+- **Proponer actividades.** Las películas y los videojuegos se pueden buscar en TMDB y Steam. Los datos rellenan un formulario editable que también admite carga manual y una portada propia. Las propuestas aprobadas llegan a la bandeja de pendientes.
+- **Acordar una fecha.** Desde una tarjeta se pueden proponer horarios, votar, fijar un quórum y resolver empates. Al confirmar una fecha se habilita la confirmación de asistencia. Los administradores también pueden fijar un horario para una película sin quórum o registrar una función que ya pasó.
+- **Consultar el historial.** Las películas marcadas como vistas aparecen en gris en el calendario y en la bandeja de historial. Si está configurado el bot de Discord, se puede publicar una actividad programada y actualizar su mensaje.
+- **Gestionar una comunidad privada.** Las cuentas se crean desde Administración. Los miembros habilitados cambian su contraseña temporal al ingresar y pueden recortar y ampliar su avatar desde el perfil.
+
+## Cómo se construyó
+
+La base fue una agenda de disponibilidad con cuentas privadas. Sobre ese calendario se incorporaron las propuestas, la moderación y las votaciones. La búsqueda por catálogo reutiliza ese mismo formulario y el flujo de aprobación. La programación administrativa y el historial reutilizan el estado de los eventos, de modo que una película pasada puede aparecer junto a las demás actividades del calendario.
+
+La interfaz está hecha con componentes React y CSS propio. El navegador consulta a Supabase mediante la sesión del usuario y consume funciones de servidor para los catálogos y las operaciones administrativas. PostgreSQL conserva los datos y valida las transiciones de coordinación por medio de funciones y políticas de seguridad a nivel de fila (RLS). Las portadas y los avatares subidos se sirven desde buckets privados con URLs firmadas.
+
+| Tecnología | Qué hace en Emperium |
+| --- | --- |
+| React, TypeScript y React Router | Componentes, tipos y navegación entre el acceso, el calendario y la administración. |
+| Vite y CSS | Servidor de desarrollo, compilación estática y estilos mediante variables de tema. |
+| FullCalendar 7 y Temporal | Vistas mensual, semanal y diaria, arrastre y manejo de fechas en `America/Santiago`. |
+| Supabase Auth, PostgreSQL y Storage | Sesiones, perfiles, disponibilidad, calendario, votos, asistencia y archivos privados. |
+| Supabase Edge Functions y Deno | Administración de cuentas, consultas a TMDB y Steam, y publicación en Discord. |
+| GitHub Actions y GitHub Pages | Construcción y publicación del frontend mediante un flujo manual. |
+
+### Dónde está cada parte
+
+| Ruta | Contenido |
+| --- | --- |
+| [`src/pages/`](src/pages/) y [`src/components/`](src/components/) | Pantallas, formularios, tarjetas y modales. |
+| [`src/contexts/AuthContext.tsx`](src/contexts/AuthContext.tsx) | Sesión, perfil y estado de acceso. |
+| [`src/services/`](src/services/) y [`src/lib/`](src/lib/) | Consultas, integraciones, imágenes y utilidades de fechas. |
+| [`supabase/functions/`](supabase/functions/) | Funciones de servidor y adaptadores de catálogos. |
+| [`supabase/migrations/`](supabase/migrations/) | Evolución de la base de datos y sus permisos. |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Flujo manual para GitHub Pages. |
 
 ## Desarrollo local
 
-Configura `.env.local` con los valores públicos del proyecto:
+Usa Node.js 24, la misma versión que utiliza el flujo de GitHub Actions. Crea `.env.local` en la raíz del repositorio con la URL y la clave pública del proyecto de Supabase.
 
-| Variable | Uso |
-| --- | --- |
-| `VITE_SUPABASE_URL` | URL del proyecto Supabase |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Clave pública del proyecto |
+```dotenv
+VITE_SUPABASE_URL=https://TU_PROYECTO.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=TU_CLAVE_PUBLICA
+```
 
 ```powershell
 npm ci
 npm run dev
-npm run lint
-npm run build
 ```
 
-Las cuentas se crean en Administración. El acceso al calendario requiere una membresía aprobada y el cambio inicial de contraseña. Los avatares se administran desde el perfil. Los colores existentes se conservan y la base asigna colores pastel a los perfiles sin color.
+Abre la URL de Vite, normalmente [localhost:5173](http://localhost:5173/). Usa `npm run lint` para revisar el código y `npm run build` para verificar TypeScript y generar `dist/`.
 
-## Despliegue
+## Supabase y despliegue
 
-### 1. Verifica el esquema de Supabase
+### Base de datos
 
-La carpeta local incluye las migraciones 007–012. Para aplicarlas, el proyecto de destino debe tener el esquema previo 001–006 y la versión `006_calendar_coordination_fixed.sql`. El archivo 006 no está en esta copia. Recupera el original antes de preparar un entorno vacío.
-
-Consulta el inventario del proyecto de destino desde SQL Editor:
-
-```sql
-select
-  to_regprocedure('public.finalize_event_date_voting(uuid,uuid)') as cierre,
-  to_regprocedure('public.update_event_coordination_settings(uuid,text,integer,timestamptz)') as configuracion;
-
-select id, public from storage.buckets where id in ('event-covers', 'member-avatars');
-
-select tablename, policyname, cmd, permissive
-from pg_policies
-where schemaname = 'public'
-  and tablename in ('profiles', 'events', 'event_date_options', 'date_option_votes', 'event_responses')
-order by tablename, policyname;
-```
+Esta copia contiene las migraciones **007 a 012**. Para empezar desde una base vacía, recupera primero las migraciones 001 a 006 del proyecto original, incluida `006_calendar_coordination_fixed.sql`. En un proyecto existente, revisa cuáles se aplicaron y ejecuta las pendientes en orden. Si usaste SQL Editor para las anteriores, reconcilia el historial antes de usar `supabase db push`.
 
 | Migración | Cambio |
 | --- | --- |
-| `007_event_covers_storage.sql` | Existente. Bucket privado de portadas subidas por miembros. |
-| `008_coordination_settings_rpc.sql` | Existente. RPC para lugar, quórum y cierre de la votación. Si falta en el inventario, se debe aplicar antes de continuar. |
-| `009_member_identity_catalog.sql` | Paleta y asignación de colores, bucket privado de avatares, metadatos de catálogo y URL externa de portada. |
-| `010_coordination_guards.sql` | Políticas restrictivas para votos y alternativas. Impide programar fechas vencidas y permite archivarlas con sus votos intactos. Conserva las políticas de propuestas y asistencia del esquema existente. |
-| `011_discord_publication.sql` | Protege los identificadores y la reserva de publicación. Concede al rol de servicio acceso a las columnas que usa la Edge Function. |
-| `012_admin_movie_scheduling.sql` | Programación directa de películas por una cuenta administradora. Una fecha pasada queda registrada como vista, y las funciones terminadas pueden marcarse o desmarcarse desde su detalle. |
+| 007 | Bucket privado de portadas. |
+| 008 | Edición de lugar, quórum y cierre de votación. |
+| 009 | Avatares, colores de perfiles y metadatos de catálogo. |
+| 010 | Reglas de votos y alternativas. Permite archivar fechas vencidas conservando sus votos. |
+| 011 | Estado de publicación en Discord e identificadores del mensaje. |
+| 012 | Programación administrativa de películas y marcado de vistas. |
 
-Aplica en orden los archivos que falten. Si las anteriores se aplicaron manualmente desde SQL Editor, continúa con ese método o reconcilia el historial de migraciones antes de usar `supabase db push`. Prueba en un proyecto de ensayo antes de publicar el frontend porque las consultas nuevas necesitan las columnas de 009 y 011.
+### Funciones e integraciones
 
-El inventario compartido del proyecto confirma el esquema de coordinación de 006 y el bucket de 007. En esa base están pendientes 008–011. La 009 reutiliza la función y el trigger existente `profiles_assign_color`. Si usas el SQL consolidado para ejecutar 008–011 en una sola transacción, ese paso sustituye la ejecución individual de esos cuatro archivos.
-
-### 2. Configura y despliega las funciones
-
-Configura estos secretos desde el panel de Supabase o con un archivo privado para `supabase secrets set --env-file`. Las funciones reciben las variables de entorno estándar `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` del entorno de Supabase. La clave privilegiada solo se usa en servidor.
-
-| Secreto | Uso |
-| --- | --- |
-| `TMDB_READ_TOKEN` | Token de lectura API de TMDB. La propuesta manual queda disponible si falta el token. |
-| `DISCORD_BOT_TOKEN` | Token del bot existente. |
-| `DISCORD_CHANNEL_ID` | Canal de publicación inicial. El canal se conserva para las ediciones del mensaje original. |
+Despliega las funciones desde la raíz del proyecto con Supabase CLI. La función `catalog` atiende tanto películas como videojuegos.
 
 ```powershell
 supabase functions deploy admin-users --project-ref TU_PROJECT_REF
@@ -71,48 +79,20 @@ supabase functions deploy catalog --project-ref TU_PROJECT_REF
 supabase functions deploy publish-discord --project-ref TU_PROJECT_REF
 ```
 
-En Discord, el bot existente requiere acceso al canal y los permisos **Send Messages**, **Embed Links** y **Attach Files**. Desde un evento aprobado, programado y con coordinación finalizada, su creador o un administrador puede publicar o actualizar el embed. La portada privada se adjunta como copia al canal. Antes de publicar, comprueba que el canal tenga la audiencia prevista.
+Guarda los secretos en **Supabase → Edge Functions → Secrets**. Las dos variables `VITE_*` son los valores públicos que el frontend recibe durante el build.
 
-Si el primer envío queda pendiente de revisión por una respuesta incierta de Discord, busca en el canal un embed con pie `Agenda Social · <UUID del evento>`. Si existe, conserva el `discord_channel_id`, registra su ID en `discord_message_id` y limpia `discord_publish_claim` en la fila. Si confirmas que el mensaje no se creó y la solicitud terminó, limpia `discord_publish_claim` y `discord_channel_id` antes de reintentar. La reserva persistente impide que una respuesta incierta genere un segundo mensaje.
+| Secreto | Qué habilita |
+| --- | --- |
+| `TMDB_READ_TOKEN` | Búsqueda de películas por título o ID de IMDb mediante el **API Read Access Token** de TMDB. |
+| `DISCORD_BOT_TOKEN` | Autenticación del bot que publica o edita el mensaje. |
+| `DISCORD_CHANNEL_ID` | Canal predeterminado de la primera publicación. |
 
-### 3. Publica el frontend en GitHub Pages
+Steam Store consulta sus endpoints JSON para buscar títulos y obtener las fichas. El formulario manual sigue disponible si falla un proveedor. Para Discord, el bot necesita acceso al canal y permisos para enviar mensajes, embeds y archivos. Si Discord devuelve un resultado incierto en el primer envío, revisa el mensaje por su pie `Agenda Social · <UUID del evento>` antes de reintentar. [Secretos en Supabase](https://supabase.com/docs/guides/functions/secrets)
 
-1. Sube el proyecto a un repositorio de GitHub con el archivo `.github/workflows/pages.yml` en su rama principal.
-2. En **Settings → Secrets and variables → Actions → Variables**, crea `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con los valores públicos del proyecto. Los secretos de Discord y TMDB se configuran en Supabase.
-3. En **Settings → Pages → Build and deployment**, selecciona **GitHub Actions**. En la pestaña **Actions**, abre **Publicar Emperium en GitHub Pages** y pulsa **Run workflow**. El flujo es manual y obtiene la ruta base de Pages, incluso si el repositorio se llama distinto o usa un dominio propio.
-4. En Supabase **Authentication → URL Configuration**, ajusta **Site URL** a la URL que devuelva Pages y agrega las rutas de retorno de autenticación que uses. Confirma que puedes entrar con una cuenta aprobada y recargar `/calendar` directamente.
+### Publicar en GitHub Pages
 
-GitHub Pages sirve el frontend. La membresía, las sesiones y el acceso a los datos siguen bajo Supabase y sus políticas RLS. GitHub Pages tiene sus propias reglas de visibilidad según el plan y el repositorio. [Configurar GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+1. En GitHub, guarda `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Settings → Secrets and variables → Actions → Variables → Repository variables**.
+2. En **Settings → Pages**, elige **GitHub Actions** como fuente. Desde **Actions**, ejecuta **Publicar Emperium en GitHub Pages** sobre `main` después de subir tus cambios.
+3. En **Supabase → Authentication → URL Configuration**, configura la URL del sitio y las rutas de retorno de autenticación que uses.
 
-Para comprobar en local el build de un sitio de proyecto, usa:
-
-```powershell
-npm run build -- --base=/agenda-social/
-npm run preview
-```
-
-El flujo copia `dist/index.html` a `dist/404.html` para que las entradas por ruta directa lleguen al router de React. [Despliegue de Vite en GitHub Pages](https://vite.dev/guide/static-deploy.html#github-pages)
-
-## Películas y avatares
-
-En una película aprobada, abre **Programar** y elige fecha, hora y duración. Los administradores pueden usar **Forzar horario sin quórum** para fijar la función directamente. Si el horario completo ya pasó, la acción cambia a **Registrar como vista**. Las películas vistas aparecen en gris en el calendario y en el historial de la bandeja. Aplica la migración 012 una vez después de la 011 para activar estas acciones.
-
-Desde **Cambiar avatar**, ajusta el encuadre arrastrando la imagen o con los controles de posición y zoom. El círculo muestra el recorte que se guardará en el bucket privado.
-
-## Catálogos
-
-- **Películas.** TMDB admite búsqueda por título o IMDb ID, y consulta la ficha al seleccionar un resultado. La sección Créditos del perfil incluye su logotipo y aviso. [Documentación de TMDB](https://developer.themoviedb.org/docs/finding-data)
-- **Videojuegos.** Steam Store devuelve títulos y cápsulas con `storesearch`. La opción **Ver ficha** y la selección consultan `appdetails` para recuperar la fecha, el equipo, la descripción y las plataformas cuando están disponibles. La función consulta en español latinoamericano y región Chile, aplica un tiempo máximo y una caché breve. Los endpoints JSON de Store no tienen un contrato de soporte ni un límite público documentado por Valve. La API oficial `GetAppList` es paginada, requiere clave y no sustituye una búsqueda por título. [Referencia oficial de Steamworks](https://partner.steamgames.com/doc/webapi/IStoreService)
-- **Portadas.** Una propuesta puede usar una imagen del proveedor o una subida comprimida a Storage. `catalog_image_url` y `cover_path` se almacenan por separado. El título, la descripción y el enlace se pueden editar antes de enviar a moderación.
-
-## Verificación después del despliegue
-
-Con una cuenta administradora y una cuenta miembro, comprueba el cambio inicial de contraseña, la carga del avatar, el flujo de propuesta manual y de catálogo, la moderación, la programación por arrastre y por botón, el quórum con empate, el cierre y la asistencia. Publica en un canal de prueba y vuelve a pulsar **Actualizar en Discord**. El ID de mensaje debe conservarse. Comprueba también que una cuenta suspendida o pendiente no pueda usar las funciones nuevas.
-
-El repositorio no define un comando `npm test`. `npm run build` verifica TypeScript del frontend. Las Edge Functions se pueden verificar localmente con:
-
-```powershell
-deno check --node-modules-dir=none --no-lock supabase/functions/catalog/index.ts supabase/functions/publish-discord/index.ts supabase/functions/admin-users/index.ts
-```
-
-Los controles globales de color, radios, tipografía y espaciado están en `src/index.css`. Los hooks de estilo de FullCalendar 7 se aplican en `src/pages/CalendarPage.tsx` y usan las reglas de `src/pages/CalendarPage.css`.
+El flujo obtiene la ruta base desde Pages y copia el HTML compilado a `404.html` para que las entradas directas a rutas como `/emperium/calendar` lleguen a React Router. Después de publicar, prueba iniciar sesión y recargar esa ruta. [Configurar GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
