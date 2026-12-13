@@ -91,6 +91,46 @@ function buildCoverObjectPath(
   return `${userId}/${eventId}/cover-${randomSuffix}.${extension}`
 }
 
+function normalizeProposalTitle(title: string): string {
+  return title.normalize('NFD').replace(/\p{Mark}/gu, '').toLocaleLowerCase('es')
+    .replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim()
+}
+
+export async function findDuplicateProposal(
+  input: Pick<CreateProposalInput, 'title' | 'category' | 'catalogItem' | 'season_number' | 'episode_number'>,
+) {
+  const title = normalizeProposalTitle(input.title)
+  const item = input.catalogItem
+  const pageSize = 250
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from('events')
+      .select('title, status, schedule_state, ends_at, season_number, episode_number, catalog_metadata')
+      .eq('category', input.category)
+      .in('status', ['approved', 'completed'])
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+
+    if (error) throw new Error('No se pudo comprobar si la actividad ya existe. Intenta nuevamente.')
+
+    const match = data.find((event) => {
+      const sameEpisode = (event.episode_number ?? null) === input.episode_number
+      const sameSeason = event.season_number == null || input.season_number === null || event.season_number === input.season_number
+      const sameCatalogItem = item && event.catalog_metadata?.provider === item.provider
+        && event.catalog_metadata.externalId === item.externalId
+      return sameEpisode && sameSeason && (sameCatalogItem || (title && normalizeProposalTitle(event.title) === title))
+    })
+
+    if (match) {
+      const completed = match.status === 'completed' || (match.ends_at && Date.parse(match.ends_at) <= Date.now())
+      const location = completed ? 'en Actividades realizadas'
+        : match.schedule_state === 'scheduled' ? 'en el calendario' : 'en Pendientes por programar'
+      return { title: match.title as string, location }
+    }
+    if (data.length < pageSize) return null
+  }
+}
+
 // Prepara la fila y la portada en privado antes de publicar en la bandeja.
 export async function createProposal(
   input: CreateProposalInput,

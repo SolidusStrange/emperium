@@ -42,6 +42,7 @@ import {
 } from '../lib/imageProcessing'
 import {
   createProposal,
+  findDuplicateProposal,
   type CreatedProposalResult,
 } from '../services/proposalService'
 import type { EventCategory } from '../types/calendar'
@@ -81,6 +82,12 @@ export default function ProposalModal({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [processingImage, setProcessingImage] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [checkingDuplicate, setCheckingDuplicate] = useState(false)
+  const [duplicate, setDuplicate] = useState<{ key: string; title: string; location: string } | null>(null)
+  const duplicateKey = JSON.stringify([
+    title.trim(), category, episodes.season_number, episodes.episode_number, catalogItem?.provider, catalogItem?.externalId,
+  ])
+  const duplicateWarning = duplicate?.key === duplicateKey ? duplicate : null
   const [errorMessage, setErrorMessage] = useState('')
 
   const clearPreviewUrl = () => {
@@ -105,6 +112,7 @@ export default function ProposalModal({
     setCoverImage(null)
     setProcessingImage(false)
     setSubmitting(false)
+    setDuplicate(null)
     setErrorMessage('')
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -126,7 +134,7 @@ export default function ProposalModal({
     if (!open) return
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !submitting && !processingImage) {
+      if (event.key === 'Escape' && !submitting && !checkingDuplicate && !processingImage) {
         resetForm()
         onClose()
       }
@@ -134,11 +142,11 @@ export default function ProposalModal({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, submitting, processingImage, onClose])
+  }, [open, submitting, checkingDuplicate, processingImage, onClose])
 
   if (!open) return null
 
-  const isBusy = submitting || processingImage
+  const isBusy = checkingDuplicate || submitting || processingImage
   const catalogKind = category === 'movie' || category === 'game' || episodesEnabled ? category : null
   const catalogImage = useCatalogImage ? catalogItem?.imageUrl : undefined
   const displayImage = previewUrl ?? catalogImage
@@ -228,6 +236,22 @@ export default function ProposalModal({
     if (!urlValidation.valid) {
       setErrorMessage(urlValidation.error ?? 'El enlace externo no es válido.')
       return
+    }
+
+    if (!duplicateWarning) {
+      setCheckingDuplicate(true)
+      try {
+        const match = await findDuplicateProposal({ title: cleanTitle, category, ...episodes, catalogItem })
+        if (match) {
+          setDuplicate({ key: duplicateKey, ...match })
+          return
+        }
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : 'No se pudo comprobar si la actividad ya existe.')
+        return
+      } finally {
+        setCheckingDuplicate(false)
+      }
     }
 
     setSubmitting(true)
@@ -479,6 +503,13 @@ export default function ProposalModal({
             </div>
           </article>
 
+          {duplicateWarning && (
+            <p className="agenda-inline-message agenda-inline-message--warning" role="alert">
+              Ya existe una actividad similar «{duplicateWarning.title}» {duplicateWarning.location}.
+              Puedes revisar la propuesta o enviarla de todos modos.
+            </p>
+          )}
+
           {errorMessage && (
             <p className="agenda-inline-message agenda-inline-message--error" role="alert">
               {errorMessage}
@@ -505,7 +536,9 @@ export default function ProposalModal({
                   : 'Enviando sugerencia...'
                 : processingImage
                   ? 'Comprimiendo imagen...'
-                  : 'Enviar sugerencia'}
+                  : checkingDuplicate
+                    ? 'Buscando coincidencias…'
+                    : duplicateWarning ? 'Enviar de todos modos' : 'Enviar sugerencia'}
             </button>
           </footer>
         </form>

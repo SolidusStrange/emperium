@@ -624,6 +624,11 @@
   background: var(--agenda-danger-bg);
 }
 
+.agenda-inline-message--warning {
+  color: var(--agenda-warning);
+  background: var(--agenda-warning-bg);
+}
+
 .agenda-inline-message--success {
   color: var(--agenda-success);
   background: var(--agenda-success-bg);
