@@ -9,7 +9,7 @@ La interfaz usa CSS propio y un tema compartido. Para cambiar la apariencia, emp
 | [`src/index.css`](src/index.css) | Tema global, tipografía, estados de foco, avatares, barras de miembro y editor de recorte. |
 | [`src/App.css`](src/App.css) | Inicio de sesión, cambio de contraseña, perfil y botones de esas pantallas. |
 | [`src/pages/CalendarPage.css`](src/pages/CalendarPage.css) | Calendario, navegación, disponibilidad, bandeja, historial y modales de actividades. |
-| [`src/pages/AdminPage.css`](src/pages/AdminPage.css) | Panel de administración, propuestas pendientes, listado de miembros y etiquetas de estado. |
+| [`src/pages/AdminPage.css`](src/pages/AdminPage.css) | Panel de administración, listado de miembros y etiquetas de estado. |
 | [`public/emperium-logo.png`](public/emperium-logo.png) | Archivo del logotipo transparente, usado como marca y favicon. |
 
 Los textos de la interfaz viven en TSX. Por ejemplo, para cambiar el ejemplo que aparece dentro del campo **Título**, busca `proposal-title` en [`ProposalModal.tsx`](src/components/ProposalModal.tsx) y edita su atributo `placeholder`.
@@ -76,6 +76,7 @@ Si editas una propiedad repetida, usa **Estilos** o **Computed** en el inspector
 | El tamaño del avatar de perfil o del editor | `.avatar-settings .member-avatar`, `.avatar-crop` y `.avatar-crop__viewport` en `index.css`. |
 | Los horarios del grupo y las coincidencias | `.agenda-my-slots`, `.agenda-overlaps` y `.agenda-availability-toggle > summary` en `CalendarPage.css`. El estado abierto inicial se define con `open` en los elementos `details` de `CalendarPage.tsx`. |
 | El tamaño y el espaciado de las tarjetas pendientes | `.agenda-pending-list`, `.agenda-pending-card` y `.agenda-pending-card__cover-media` en `CalendarPage.css`. |
+| La ventana para elegir una fecha directamente | `.agenda-quick-schedule` en `CalendarPage.css`. |
 | El aspecto de las películas vistas | `.agenda-movie-history`, `.agenda-pending-card.is-watched` y `.calendar-event.is-watched` en `CalendarPage.css`. |
 | El ancho de una ventana de coordinación | `.agenda-modal` y `.agenda-modal--wide` en `CalendarPage.css`. |
 | Las etiquetas y filas de Administración | `.admin-member-row`, `.admin-status` y `.admin-password-status` en `AdminPage.css`. |

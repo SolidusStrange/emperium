@@ -129,22 +129,6 @@ export interface ProposalAuthor {
   color: string | null
 }
 
-// Propuesta pendiente de revisión en el panel administrativo.
-export interface PendingProposal extends EventCatalogFields {
-  id: string
-  title: string
-  description: string | null
-  category: EventCategory
-  cover_path: string | null
-  cover_url: string | null
-  external_url: string | null
-  quorum: number
-  status: 'pending_approval'
-  created_by: string | null
-  created_at: string
-  author: ProposalAuthor | null
-}
-
 // Resultado agregado de la carga del calendario.
 export interface CalendarData {
   members: CalendarMember[]

@@ -1,6 +1,6 @@
 /*
  * Servicio de propuestas de actividades: creación con subida segura de portada,
- * resolución de URLs firmadas para Storage privado y moderación administrativa.
+ * resolución de URLs firmadas para Storage privado y programación compartida.
  * Todas las operaciones usan la sesión JWT del usuario y dependen de RLS/triggers.
  */
 
@@ -8,18 +8,12 @@ import {
   PROPOSAL_DESCRIPTION_MAX_LENGTH,
   PROPOSAL_DESCRIPTION_MIN_LENGTH,
   PROPOSAL_TITLE_MAX_LENGTH,
-  REJECTION_REASON_MAX_LENGTH,
   validateExternalUrl,
 } from '../lib/eventHelpers'
 import type { ProcessedCoverImage } from '../lib/imageProcessing'
 import { supabase } from '../lib/supabase'
-import { resolveMemberAvatars } from './memberService'
 import { isCatalogImage, type CatalogItem, type CatalogMetadata } from '../../supabase/functions/_shared/catalog-types'
-import type {
-  EventCategory,
-  PendingProposal,
-  ProposalAuthor,
-} from '../types/calendar'
+import type { EventCategory } from '../types/calendar'
 
 export const EVENT_COVERS_BUCKET = 'event-covers'
 const SIGNED_URL_TTL_SECONDS = 3600
@@ -95,11 +89,7 @@ function buildCoverObjectPath(
   return `${userId}/${eventId}/cover-${randomSuffix}.${extension}`
 }
 
-// Crea una propuesta pendiente sin fecha. Si incluye portada:
-// 1) crea el registro en events (status='pending_approval'),
-// 2) sube la imagen comprimida a Storage,
-// 3) guarda cover_path en events.
-// Aplica limpieza compensatoria en caso de fallo para evitar archivos o filas huérfanas.
+// Prepara la fila y la portada en privado antes de publicar en la bandeja.
 export async function createProposal(
   input: CreateProposalInput,
 ): Promise<CreatedProposalResult> {
@@ -166,174 +156,52 @@ export async function createProposal(
     )
   }
 
-  if (!input.coverImage) {
-    return {
-      id: insertedEvent.id,
-      title: insertedEvent.title,
-      coverPath: null,
+  const coverPath = input.coverImage
+    ? buildCoverObjectPath(userId, insertedEvent.id, input.coverImage.extension)
+    : null
+
+  if (coverPath && input.coverImage) {
+    const { error } = await supabase.storage
+      .from(EVENT_COVERS_BUCKET)
+      .upload(coverPath, input.coverImage.blob, {
+        contentType: input.coverImage.mimeType,
+        upsert: false,
+        cacheControl: '3600',
+      })
+    if (error) {
+      await discardDraft(insertedEvent.id, coverPath)
+      throw new Error('No se pudo subir la portada: ' + error.message)
     }
   }
 
-  const coverPath = buildCoverObjectPath(
-    userId,
-    insertedEvent.id,
-    input.coverImage.extension,
-  )
-
-  const { error: uploadError } = await supabase.storage
-    .from(EVENT_COVERS_BUCKET)
-    .upload(coverPath, input.coverImage.blob, {
-      contentType: input.coverImage.mimeType,
-      upsert: false,
-      cacheControl: '3600',
-    })
-
-  if (uploadError) {
-    await supabase.from('events').delete().eq('id', insertedEvent.id).eq('status', 'pending_approval')
-    throw new Error(`No se pudo subir la portada: ${uploadError.message}`)
-  }
-
-  const { data: updatedEvent, error: updateError } = await supabase
-    .from('events')
-    .update({ cover_path: coverPath })
-    .eq('id', insertedEvent.id)
-    .eq('created_by', userId)
-    .eq('status', 'pending_approval')
-    .select('id').maybeSingle()
-
-  if (updateError || !updatedEvent) {
-    await supabase.storage.from(EVENT_COVERS_BUCKET).remove([coverPath])
-    await supabase.from('events').delete().eq('id', insertedEvent.id).eq('status', 'pending_approval')
-    throw new Error(
-      `No se pudo guardar la ruta de la portada: ${updateError?.message ?? 'otro usuario modificó la propuesta'}`,
-    )
-  }
-
-  return {
-    id: insertedEvent.id,
-    title: insertedEvent.title,
-    coverPath,
-  }
-}
-
-interface RawPendingProposalRow {
-  catalog_metadata: CatalogMetadata | null
-  catalog_image_url: string | null
-  id: string
-  title: string
-  description: string | null
-  category: EventCategory
-  cover_path: string | null
-  external_url: string | null
-  quorum: number
-  status: 'pending_approval'
-  created_by: string | null
-  created_at: string
-  author: ProposalAuthor | ProposalAuthor[] | null
-}
-
-// Consulta propuestas pendientes de moderación junto con su autor y portada firmada.
-// RLS limita la visibilidad total a administradores aprobados.
-export async function loadPendingProposals(): Promise<PendingProposal[]> {
-  const { data, error } = await supabase
-    .from('events')
-    .select(
-      `
-      id,
-      title,
-      description,
-      category,
-      cover_path,
-      catalog_metadata,
-      catalog_image_url,
-      external_url,
-      quorum,
-      status,
-      created_by,
-      created_at,
-      author:profiles!events_created_by_fkey(
-        id,
-        display_name,
-        avatar_url,
-        avatar_path,
-        color
-      )
-    `,
-    )
-    .eq('status', 'pending_approval')
-    .order('created_at', { ascending: true })
-
-  if (error) {
-    throw new Error(`No se pudieron cargar las propuestas pendientes: ${error.message}`)
-  }
-
-  const rows = (data ?? []) as RawPendingProposalRow[]
-  const [coverMap, authors] = await Promise.all([
-    resolveCoverUrls(rows.map((row) => row.cover_path)),
-    resolveMemberAvatars(rows.flatMap(({ author }) => Array.isArray(author) ? author : author ? [author] : [])),
-  ])
-  const authorsById = new Map(authors.map((author) => [author.id, author]))
-
-  return rows.map((row) => {
-    const author = row.created_by ? authorsById.get(row.created_by) ?? null : null
-    return {
-      id: row.id,
-      title: row.title,
-      description: row.description,
-      category: row.category,
-      cover_path: row.cover_path,
-      cover_url: eventCoverUrl(row, coverMap),
-      catalog_metadata: row.catalog_metadata,
-      catalog_image_url: row.catalog_image_url,
-      external_url: row.external_url,
-      quorum: row.quorum,
-      status: row.status,
-      created_by: row.created_by,
-      created_at: row.created_at,
-      author,
-    }
+  const { error } = await supabase.rpc('agenda_publish_proposal', {
+    p_event_id: insertedEvent.id,
+    p_cover_path: coverPath,
   })
+  if (error) {
+    await discardDraft(insertedEvent.id, coverPath)
+    throw new Error('No se pudo publicar la sugerencia: ' + error.message)
+  }
+
+  return { id: insertedEvent.id, title: insertedEvent.title, coverPath }
 }
 
-// Aprueba o rechaza una propuesta pendiente.
-// El trigger events_set_approval_metadata asigna approved_by y approved_at en PostgreSQL,
-// y la política RLS events_update_pending_creator_or_admin exige is_admin() en servidor.
-export async function moderateProposal(input: {
-  eventId: string
-  decision: 'approved' | 'rejected'
-  rejectionReason?: string
-}): Promise<void> {
-  const trimmedReason = input.rejectionReason?.trim() ?? ''
-  if (trimmedReason.length > REJECTION_REASON_MAX_LENGTH) {
-    throw new Error(
-      `El motivo de rechazo no puede superar los ${REJECTION_REASON_MAX_LENGTH} caracteres.`,
-    )
-  }
+async function discardDraft(eventId: string, coverPath: string | null) {
+  const { data: deleted } = await supabase.from('events')
+    .delete().eq('id', eventId).eq('status', 'pending_approval').select('id').maybeSingle()
+  // Si el servidor publicó la fila pese a un error de transporte, conserva su imagen.
+  if (deleted && coverPath) await supabase.storage.from(EVENT_COVERS_BUCKET).remove([coverPath])
+}
 
-  const payload =
-    input.decision === 'approved'
-      ? {
-          status: 'approved' as const,
-          rejection_reason: null,
-        }
-      : {
-          status: 'rejected' as const,
-          rejection_reason: trimmedReason || null,
-        }
+export async function scheduleProposal(eventId: string, startsAt: string, endsAt: string, location: string) {
+  const { data, error } = await supabase.rpc('agenda_schedule_proposal', {
+    p_event_id: eventId, p_starts_at: startsAt, p_ends_at: endsAt, p_location: location,
+  })
+  if (error) throw new Error(error.message)
+  return data === 'completed' ? 'completed' : 'approved'
+}
 
-  const { data, error } = await supabase
-    .from('events')
-    .update(payload)
-    .eq('id', input.eventId)
-    .eq('status', 'pending_approval')
-    .select('id, status')
-    .maybeSingle()
-
-  if (error) {
-    throw new Error(`No se pudo moderar la propuesta: ${error.message}`)
-  }
-
-  if (!data) {
-    throw new Error('La propuesta ya fue moderada por otra sesión o dejó de estar pendiente.')
-  }
+export async function removeProposal(eventId: string) {
+  const { error } = await supabase.rpc('agenda_remove_proposal', { p_event_id: eventId })
+  if (error) throw new Error(error.message)
 }

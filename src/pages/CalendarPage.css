@@ -760,7 +760,7 @@
   background: var(--agenda-selection);
 }
 
-/* Aviso temporal cuando una sugerencia queda enviada para moderación. */
+/* Aviso temporal sobre cambios en la bandeja. */
 .agenda-tray-feedback {
   margin-bottom: 12px;
   padding: 9px 12px;
@@ -2250,3 +2250,16 @@
 @media (max-width: 670px) {
   .calendar-availability .member-avatar { width: 22px; height: 22px; font-size: 9px; }
 }
+
+.agenda-quick-schedule {
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  color: var(--agenda-text);
+}
+.agenda-quick-schedule::backdrop { background: var(--agenda-overlay); }
+.agenda-quick-schedule :is(input[type="date"], input[type="time"], input[type="number"]) { width: 100%; }
+.agenda-remove-proposal {
+  color: var(--agenda-muted);
+  min-height: 34px;
+}
+.agenda-remove-proposal:hover { color: var(--agenda-danger); }

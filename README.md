@@ -7,14 +7,14 @@ Emperium es una agenda privada para grupos de amigos. Sirve para proponer qué v
 ## Qué se puede hacer
 
 - **Compartir disponibilidad.** Cada miembro registra sus bloques en horario de Santiago. El calendario muestra un avatar por persona y día. Los horarios y las coincidencias se consultan en el panel lateral. La disponibilidad de los días anteriores se oculta de la vista.
-- **Proponer actividades.** Las películas y los videojuegos se pueden buscar en TMDB y Steam. Los datos rellenan un formulario editable que también admite carga manual y una portada propia. Las propuestas aprobadas llegan a la bandeja de pendientes.
-- **Acordar una fecha.** Desde una tarjeta se pueden proponer horarios, votar, fijar un quórum y resolver empates. Al confirmar una fecha se habilita la confirmación de asistencia. Los administradores también pueden fijar un horario para una película sin quórum o registrar una función que ya pasó.
+- **Proponer actividades.** Las películas y los videojuegos se pueden buscar en TMDB y Steam. Los datos rellenan un formulario editable que también admite carga manual y una portada propia. Las sugerencias se publican en la bandeja en cuanto se guardan.
+- **Acordar una fecha.** Cualquier miembro activo puede arrastrar una sugerencia al día deseado, elegir una fecha desde **Programar** o retirar una sugerencia de la bandeja. La coordinación por votación queda disponible como opción. Una vez programada, se habilita la confirmación de asistencia. Los administradores también pueden registrar funciones de cine que ya pasaron.
 - **Consultar el historial.** Las películas marcadas como vistas aparecen en gris en el calendario y en la bandeja de historial. Si está configurado el bot de Discord, se puede publicar una actividad programada y actualizar su mensaje.
 - **Gestionar una comunidad privada.** Las cuentas se crean desde Administración. Los miembros habilitados cambian su contraseña temporal al ingresar y pueden recortar y ampliar su avatar desde el perfil.
 
 ## Cómo se construyó
 
-La base fue una agenda de disponibilidad con cuentas privadas. Sobre ese calendario se incorporaron las propuestas, la moderación y las votaciones. La búsqueda por catálogo reutiliza ese mismo formulario y el flujo de aprobación. La programación administrativa y el historial reutilizan el estado de los eventos, de modo que una película pasada puede aparecer junto a las demás actividades del calendario.
+La base fue una agenda de disponibilidad con cuentas privadas. Sobre ese calendario se incorporaron las propuestas y las votaciones. La búsqueda por catálogo reutiliza el mismo formulario de sugerencias. La bandeja compartida permite fijar fechas directamente y el historial reutiliza el estado de los eventos, de modo que una película pasada puede aparecer junto a las demás actividades del calendario.
 
 La interfaz está hecha con componentes React y CSS propio. El navegador consulta a Supabase mediante la sesión del usuario y consume funciones de servidor para los catálogos y las operaciones administrativas. PostgreSQL conserva los datos y valida las transiciones de coordinación por medio de funciones y políticas de seguridad a nivel de fila (RLS). Las portadas y los avatares subidos se sirven desde buckets privados con URLs firmadas.
 
@@ -58,7 +58,7 @@ Abre la URL de Vite, normalmente [localhost:5173](http://localhost:5173/). Usa `
 
 ### Base de datos
 
-Esta copia contiene las migraciones **007 a 012**. Para empezar desde una base vacía, recupera primero las migraciones 001 a 006 del proyecto original, incluida `006_calendar_coordination_fixed.sql`. En un proyecto existente, revisa cuáles se aplicaron y ejecuta las pendientes en orden. Si usaste SQL Editor para las anteriores, reconcilia el historial antes de usar `supabase db push`.
+Esta copia contiene las migraciones **007 a 013**. Para empezar desde una base vacía, recupera primero las migraciones 001 a 006 del proyecto original, incluida `006_calendar_coordination_fixed.sql`. En un proyecto existente, revisa cuáles se aplicaron y ejecuta las pendientes en orden. Si usaste SQL Editor para las anteriores, reconcilia el historial antes de usar `supabase db push`.
 
 | Migración | Cambio |
 | --- | --- |
@@ -68,6 +68,7 @@ Esta copia contiene las migraciones **007 a 012**. Para empezar desde una base v
 | 010 | Reglas de votos y alternativas. Permite archivar fechas vencidas conservando sus votos. |
 | 011 | Estado de publicación en Discord e identificadores del mensaje. |
 | 012 | Programación administrativa de películas y marcado de vistas. |
+| 013 | Publicación directa en la bandeja, programación y retiro por miembros activos. Migra las sugerencias que esperaban aprobación. Aplica esta migración antes de desplegar el frontend que usa la bandeja compartida. |
 
 ### Funciones e integraciones
 

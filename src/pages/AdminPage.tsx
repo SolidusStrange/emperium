@@ -15,13 +15,10 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import PendingProposalsSection from '../components/PendingProposalsSection'
 import { supabase } from '../lib/supabase'
-import { loadPendingProposals } from '../services/proposalService'
 import Brand from '../components/Brand'
 import MemberIdentity from '../components/MemberIdentity'
 import { resolveMemberAvatars } from '../services/memberService'
-import type { PendingProposal } from '../types/calendar'
 import './AdminPage.css'
 
 interface Member {
@@ -107,9 +104,6 @@ export default function AdminPage() {
   const [actionSuccess, setActionSuccess] = useState('')
   const [temporaryCredentials, setTemporaryCredentials] = useState<TemporaryCredentials | null>(null)
   const [copied, setCopied] = useState(false)
-  const [pendingProposals, setPendingProposals] = useState<PendingProposal[]>([])
-  const [loadingProposals, setLoadingProposals] = useState(true)
-  const [proposalsError, setProposalsError] = useState('')
 
   // Consulta el listado consolidado que entrega la Edge Function (Auth + profiles).
   const loadMembers = useCallback(async () => {
@@ -131,28 +125,9 @@ export default function AdminPage() {
     setLoadingMembers(false)
   }, [])
 
-  const loadProposals = useCallback(async () => {
-    setLoadingProposals(true)
-    setProposalsError('')
-
-    try {
-      const items = await loadPendingProposals()
-      setPendingProposals(items)
-    } catch (error) {
-      setProposalsError(
-        error instanceof Error
-          ? error.message
-          : 'No se pudieron cargar las propuestas pendientes.',
-      )
-    } finally {
-      setLoadingProposals(false)
-    }
-  }, [])
-
   useEffect(() => {
     void loadMembers()
-    void loadProposals()
-  }, [loadMembers, loadProposals])
+  }, [loadMembers])
 
   // Solicita a la Edge Function crear un usuario confirmado con clave temporal aleatoria.
   // La contraseña se muestra una sola vez y debe entregarse por un canal privado.
@@ -293,22 +268,14 @@ export default function AdminPage() {
           className="admin-refresh-button"
           onClick={() => {
             void loadMembers()
-            void loadProposals()
           }}
-          disabled={loadingMembers || loadingProposals}
+          disabled={loadingMembers}
           aria-label="Actualizar panel administrativo"
         >
           <RefreshCw size={17} />
           Actualizar
         </button>
       </header>
-
-      <PendingProposalsSection
-        proposals={pendingProposals}
-        loading={loadingProposals}
-        error={proposalsError}
-        onModerated={loadProposals}
-      />
 
       <section className="admin-section admin-create-section">
         <div className="admin-section-heading">

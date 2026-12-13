@@ -10,7 +10,6 @@ export const PROPOSAL_TITLE_MAX_LENGTH = 150
 export const PROPOSAL_DESCRIPTION_MIN_LENGTH = 5
 export const PROPOSAL_DESCRIPTION_MAX_LENGTH = 1000
 export const PROPOSAL_URL_MAX_LENGTH = 500
-export const REJECTION_REASON_MAX_LENGTH = 500
 export const EVENT_LOCATION_MAX_LENGTH = 200
 export const DATE_VOTE_LABEL: Record<DateVoteResponse, string> = {
   available: 'Disponible',

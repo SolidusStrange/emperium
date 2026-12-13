@@ -1,11 +1,11 @@
 /*
  * Tarjeta horizontal de una propuesta aprobada sin fecha definitiva.
  * Soporta drag and drop hacia el calendario (FullCalendar Draggable mediante
- * data-event-id) y botón táctil «Programar» para abrir el editor/votación.
+ * data-event-id) y botón táctil «Programar» para elegir fecha y hora.
  */
 
 import { useState } from 'react'
-import { CalendarPlus, ExternalLink, GripVertical } from 'lucide-react'
+import { CalendarPlus, ExternalLink, GripVertical, Trash2 } from 'lucide-react'
 
 import MemberIdentity from './MemberIdentity'
 import CategoryIcon from './CategoryIcon'
@@ -22,6 +22,8 @@ interface BacklogEventCardProps {
   creator?: CalendarMember
   currentUserId: string
   onAction: () => void
+  onRemove?: () => void
+  removing?: boolean
 }
 
 export default function BacklogEventCard({
@@ -29,6 +31,8 @@ export default function BacklogEventCard({
   creator,
   currentUserId,
   onAction,
+  onRemove,
+  removing = false,
 }: BacklogEventCardProps) {
   const [imageError, setImageError] = useState(false)
   const showCoverImage = Boolean(event.cover_url) && !imageError
@@ -118,10 +122,19 @@ export default function BacklogEventCard({
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onClick={onAction}
+            disabled={removing}
           >
             <CalendarPlus size={12} />
-            {watched ? 'Ver detalle' : event.coordination_status === 'voting' ? 'Votar / Programar' : 'Programar'}
+            {watched ? 'Ver detalle' : 'Programar'}
           </button>
+
+          {pending && onRemove && (
+            <button type="button" className="agenda-icon-button agenda-remove-proposal"
+              disabled={removing} onClick={onRemove} onMouseDown={(event) => event.stopPropagation()}
+              onTouchStart={(event) => event.stopPropagation()} aria-label={'Eliminar sugerencia ' + event.title}>
+              <Trash2 size={14} />
+            </button>
+          )}
 
           {safeHref && (
             <a

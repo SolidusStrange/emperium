@@ -43,6 +43,7 @@ import Brand from '../components/Brand'
 import BacklogEventCard from '../components/BacklogEventCard'
 import CoordinationModal from '../components/CoordinationModal'
 import ProposalModal from '../components/ProposalModal'
+import ScheduleProposalModal from '../components/ScheduleProposalModal'
 import ScheduledEventModal from '../components/ScheduledEventModal'
 import { useAuth } from '../contexts/AuthContext'
 import {
@@ -50,7 +51,7 @@ import {
   deleteAvailabilitySlot,
   loadCalendarData,
 } from '../services/calendarService'
-import type { CreatedProposalResult } from '../services/proposalService'
+import { removeProposal, type CreatedProposalResult } from '../services/proposalService'
 import type {
   AvailabilitySlot,
   BacklogEvent,
@@ -317,9 +318,12 @@ export default function CalendarPage() {
   const [savingAvailability, setSavingAvailability] = useState(false)
   const [proposalModalOpen, setProposalModalOpen] = useState(false)
   const [proposalSuccessMessage, setProposalSuccessMessage] = useState('')
-  const [coordTarget, setCoordTarget] = useState<{
+  const [proposalError, setProposalError] = useState('')
+  const [removingProposalId, setRemovingProposalId] = useState<string | null>(null)
+  const [proposalTarget, setProposalTarget] = useState<{
+    mode: 'schedule' | 'vote'
     eventId: string
-    initialDate: string
+    initialDate: string | null
     initialStartTime: string | null
   } | null>(null)
   const [scheduledModalEventId, setScheduledModalEventId] = useState<string | null>(null)
@@ -369,6 +373,9 @@ export default function CalendarPage() {
   useEffect(() => {
     if (!ready) return
     void refreshData()
+    const onFocus = () => void refreshData()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [ready, refreshData])
 
   // Habilita drag and drop desde las tarjetas de la bandeja inferior hacia FullCalendar.
@@ -628,13 +635,9 @@ export default function CalendarPage() {
       : [...current, memberId])
   }
 
-  const activeCoordEvent = useMemo(
-    () =>
-      coordTarget
-        ? (data.backlogEvents.find((item) => item.id === coordTarget.eventId) ?? null)
-        : null,
-    [coordTarget, data.backlogEvents],
-  )
+  const activeProposal = proposalTarget
+    ? data.backlogEvents.find((item) => item.id === proposalTarget.eventId)
+    : undefined
 
   const activeScheduledEvent = useMemo(
     () =>
@@ -656,23 +659,14 @@ export default function CalendarPage() {
 
   const monthTitle = MONTH_FORMAT.format(calendarDate(referenceDate))
 
-  function openCoordinationForEvent(
-    backlogEvent: BacklogEvent,
-    droppedDate?: Date,
-    allDay?: boolean,
-  ) {
-    const targetDate = droppedDate ? dateKey(droppedDate) : selectedDate
-    const targetTime =
-      droppedDate && allDay === false ? localTime(droppedDate) : null
+  function openSchedule(backlogEvent: BacklogEvent, droppedDate?: Date, allDay = true) {
+    const targetDate = droppedDate ? dateKey(droppedDate) : null
+    const targetTime = droppedDate && !allDay ? localTime(droppedDate) : null
+    if (targetDate) setSelectedDate(targetDate)
 
-    if (droppedDate) {
-      setSelectedDate(targetDate)
-    }
-
-    setCoordTarget({
-      eventId: backlogEvent.id,
-      initialDate: targetDate,
-      initialStartTime: targetTime,
+    setProposalError('')
+    setProposalTarget({
+      mode: 'schedule', eventId: backlogEvent.id, initialDate: targetDate, initialStartTime: targetTime,
     })
   }
 
@@ -687,7 +681,7 @@ export default function CalendarPage() {
     const droppedEvent = data.backlogEvents.find((item) => item.id === eventId)
     if (!droppedEvent) return
 
-    openCoordinationForEvent(droppedEvent, info.date, info.allDay)
+    openSchedule(droppedEvent, info.date, info.allDay)
   }
 
   function handleCalendarEventClick(info: {
@@ -703,9 +697,25 @@ export default function CalendarPage() {
   }
 
   function handleProposalCreated(created: CreatedProposalResult) {
-    setProposalSuccessMessage(
-      `Sugerencia «${created.title}» enviada para revisión. Aparecerá en la bandeja cuando un administrador la apruebe.`,
-    )
+    setProposalSuccessMessage('Sugerencia «' + created.title + '» publicada en la bandeja.')
+    void refreshData()
+  }
+
+  async function handleRemoveProposal(event: BacklogEvent) {
+    if (removingProposalId || !window.confirm('¿Eliminar «' + event.title + '» de la bandeja para todos?')) return
+    setRemovingProposalId(event.id)
+    setProposalError('')
+    setProposalSuccessMessage('')
+    try {
+      await removeProposal(event.id)
+      setProposalSuccessMessage('Sugerencia eliminada de la bandeja.')
+      await refreshData()
+    } catch (error) {
+      await refreshData()
+      setProposalError(error instanceof Error ? error.message : 'No se pudo eliminar la sugerencia.')
+    } finally {
+      setRemovingProposalId(null)
+    }
   }
 
   return (
@@ -1064,7 +1074,7 @@ export default function CalendarPage() {
           <div>
             <h2>Pendientes por programar</h2>
             <p>
-              Arrastra una tarjeta al calendario o pulsa «Programar» para proponer fechas y votar.
+              Arrastra una sugerencia al día que quieras o pulsa «Programar» para elegir una fecha.
             </p>
           </div>
           <div className="agenda-pending-heading__actions">
@@ -1086,6 +1096,7 @@ export default function CalendarPage() {
           </div>
         </div>
 
+        {proposalError && <p className="agenda-inline-message agenda-inline-message--error" role="alert">{proposalError}</p>}
         {proposalSuccessMessage && (
           <div className="agenda-tray-feedback" role="status">
             <span>{proposalSuccessMessage}</span>
@@ -1104,7 +1115,7 @@ export default function CalendarPage() {
           <div className="agenda-pending-empty">
             <CalendarDays size={20} />
             <span>
-              Todavía no hay propuestas aprobadas. Usa «Añadir sugerencia» para
+              Todavía no hay sugerencias pendientes. Usa «Añadir sugerencia» para
               proponer una actividad al grupo.
             </span>
           </div>
@@ -1116,7 +1127,9 @@ export default function CalendarPage() {
                 event={event}
                 creator={event.created_by ? membersById.get(event.created_by) : undefined}
                 currentUserId={user.id}
-                onAction={() => openCoordinationForEvent(event)}
+                onAction={() => openSchedule(event)}
+                onRemove={() => void handleRemoveProposal(event)}
+                removing={removingProposalId === event.id}
               />
             ))}
           </div>
@@ -1141,17 +1154,38 @@ export default function CalendarPage() {
         onCreated={handleProposalCreated}
       />
 
-      {activeCoordEvent && (
+      {activeProposal && proposalTarget?.mode === 'schedule' && (
+        <ScheduleProposalModal
+          key={activeProposal.id}
+          event={activeProposal}
+          initialDate={proposalTarget.initialDate}
+          initialTime={proposalTarget.initialStartTime}
+          today={today}
+          isAdmin={profile.role === 'admin'}
+          onClose={() => setProposalTarget(null)}
+          onScheduled={(iso, status) => {
+            setProposalTarget(null)
+            selectMiniDate(santiagoDay(new Date(iso)))
+            setProposalSuccessMessage(status === 'completed' ? 'Película registrada como vista.' : 'Actividad programada.')
+            void refreshData()
+          }}
+          onVote={(date, time) => setProposalTarget({
+            mode: 'vote', eventId: activeProposal.id, initialDate: date || selectedDate, initialStartTime: time,
+          })}
+        />
+      )}
+
+      {activeProposal && proposalTarget?.mode === 'vote' && (
         <CoordinationModal
-          key={`${activeCoordEvent.id}-${coordTarget?.initialDate ?? ''}-${coordTarget?.initialStartTime ?? ''}`}
-          event={activeCoordEvent}
-          initialDate={coordTarget?.initialDate ?? selectedDate}
-          initialStartTime={coordTarget?.initialStartTime ?? null}
+          key={`${activeProposal.id}-${proposalTarget?.initialDate ?? ''}-${proposalTarget?.initialStartTime ?? ''}`}
+          event={activeProposal}
+          initialDate={proposalTarget?.initialDate ?? selectedDate}
+          initialStartTime={proposalTarget?.initialStartTime ?? null}
           membersById={membersById}
           availability={data.availability}
           currentUserId={user.id}
           isAdmin={profile.role === 'admin'}
-          onClose={() => setCoordTarget(null)}
+          onClose={() => setProposalTarget(null)}
           onForcedDate={(iso) => selectMiniDate(santiagoDay(new Date(iso)))}
           onChanged={async (feedbackMessage) => {
             if (feedbackMessage) {

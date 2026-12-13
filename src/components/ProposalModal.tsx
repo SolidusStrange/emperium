@@ -260,8 +260,7 @@ export default function ProposalModal({
             <p className="agenda-eyebrow">NUEVA PROPUESTA</p>
             <h2 id={titleId}>Añadir sugerencia</h2>
             <p>
-              Tu propuesta quedará pendiente de aprobación administrativa antes de
-              aparecer en la bandeja del calendario.
+              Tu propuesta aparecerá en la bandeja para que el grupo pueda programarla.
             </p>
           </div>
           <button
