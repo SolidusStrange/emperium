@@ -5,10 +5,11 @@
  */
 
 import { useState } from 'react'
-import { CalendarPlus, ExternalLink, GripVertical, Star, Trash2 } from 'lucide-react'
+import { CalendarPlus, ExternalLink, GripVertical, MessageSquare, Star, Trash2 } from 'lucide-react'
 
 import MemberIdentity, { MemberAvatar } from './MemberIdentity'
 import CategoryIcon from './CategoryIcon'
+import RatingCommentModal from './RatingCommentModal'
 import {
   categoryLabel,
   coordinationLabel,
@@ -39,12 +40,14 @@ export default function BacklogEventCard({
   removing = false,
 }: BacklogEventCardProps) {
   const [imageError, setImageError] = useState(false)
+  const [openCommentUserId, setOpenCommentUserId] = useState<string | null>(null)
   const showCoverImage = Boolean(event.cover_url) && !imageError
   const safeHref = getSafeExternalHref(event.external_url)
   const isCreator = event.created_by === currentUserId
   const pending = 'open_options_count' in event ? event : null
   const watched = 'ratings' in event ? event : null
   const ratings = watched?.ratings ?? []
+  const openComment = ratings.find((item) => item.user_id === openCommentUserId)?.comment
   const average = ratings.length
     ? (ratings.reduce((sum, item) => sum + item.rating, 0) / ratings.length).toLocaleString('es-CL', {
         minimumFractionDigits: 1, maximumFractionDigits: 1,
@@ -171,13 +174,22 @@ export default function BacklogEventCard({
           {ratings.length > 0 ? (
             <>
               <ul className="agenda-activity-ratings__list">
-                {ratings.map(({ user_id, rating }) => {
+                {ratings.map(({ user_id, rating, comment }) => {
                   const member = membersById?.get(user_id)
                   const label = member?.display_name ?? 'Miembro'
+                  const score = rating.toLocaleString('es-CL')
                   return (
-                    <li key={user_id} aria-label={label + ', ' + rating + ' de 10'} title={label}>
-                      <MemberAvatar member={member ?? { display_name: label, avatar_url: null, color: null }} size="small" />
-                      <strong>{rating}</strong>
+                    <li key={user_id}>
+                      <span role="img" aria-label={label} title={label}>
+                        <MemberAvatar member={member ?? { display_name: label, avatar_url: null, color: null }} size="small" />
+                      </span>
+                      {comment && (
+                        <button type="button" className="agenda-icon-button agenda-rating-comment-button"
+                          aria-label={'Ver comentario de ' + label} onClick={() => setOpenCommentUserId(user_id)}>
+                          <MessageSquare size={14} />
+                        </button>
+                      )}
+                      <strong>{score}</strong>
                     </li>
                   )
                 })}
@@ -186,6 +198,10 @@ export default function BacklogEventCard({
             </>
           ) : <span className="agenda-empty-small">Sin valoraciones</span>}
         </aside>
+      )}
+      {openComment && openCommentUserId && (
+        <RatingCommentModal author={membersById?.get(openCommentUserId)?.display_name ?? 'Miembro'}
+          comment={openComment} onClose={() => setOpenCommentUserId(null)} />
       )}
     </article>
   )

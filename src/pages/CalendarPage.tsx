@@ -28,6 +28,7 @@ import {
   ChevronRight,
   Clock3,
   Layers3,
+  Mailbox,
   Settings2,
   UserRound,
   Plus,
@@ -38,7 +39,7 @@ import {
 } from 'lucide-react'
 
 import MemberIdentity, { MemberAvatar } from '../components/MemberIdentity'
-import { CALENDAR_TIME_ZONE, santiagoDateTimeToIso, santiagoDay, santiagoDayStart } from '../lib/eventHelpers'
+import { CALENDAR_TIME_ZONE, DATE_VOTE_LABEL, santiagoDateTimeToIso, santiagoDay, santiagoDayStart } from '../lib/eventHelpers'
 import Brand from '../components/Brand'
 import ActivityRatingModal from '../components/ActivityRatingModal'
 import BacklogEventCard from '../components/BacklogEventCard'
@@ -46,6 +47,7 @@ import CoordinationModal from '../components/CoordinationModal'
 import ProposalModal from '../components/ProposalModal'
 import ScheduleProposalModal from '../components/ScheduleProposalModal'
 import ScheduledEventModal from '../components/ScheduledEventModal'
+import SiteSuggestionModal from '../components/SiteSuggestionModal'
 import { useAuth } from '../contexts/AuthContext'
 import {
   createAvailabilitySlot,
@@ -58,6 +60,7 @@ import type {
   BacklogEvent,
   CalendarData,
   CalendarMember,
+  OpenVotingDate,
   ScheduledEvent,
 } from '../types/calendar'
 import '@fullcalendar/react/skeleton.css'
@@ -257,6 +260,7 @@ function CalendarEventContent(arg: {
   }
   timeText: string
   availableMembers?: readonly CalendarMember[]
+  votingMembers: readonly CalendarMember[]
 }) {
   const props = arg.event.extendedProps
   const kind = String(props.kind ?? 'scheduled')
@@ -275,14 +279,34 @@ function CalendarEventContent(arg: {
     )
   }
 
+  const responses = voting
+    ? new Map((props.votes as OpenVotingDate['votes']).map((vote) => [vote.user_id, vote.response]))
+    : null
+
   return (
     <div className={'calendar-event calendar-event--scheduled' + (watched ? ' is-watched' : '') + (voting ? ' is-voting' : '')}
       title={arg.event.title + (voting ? ' · En votación' : watched ? ' · Realizada' : '')}>
-      {arg.timeText && <span className="calendar-event__time">{arg.timeText}</span>}
-      <CalendarDays size={12} />
-      <span className="calendar-event__title">{arg.event.title}</span>
-      {watched && <span className="calendar-event__watched">Realizada</span>}
-      {voting && <span className="calendar-event__vote-label">Votar</span>}
+      <div className="calendar-event__heading">
+        {arg.timeText && <span className="calendar-event__time">{arg.timeText}</span>}
+        <CalendarDays size={12} />
+        <span className="calendar-event__title">{arg.event.title}</span>
+        {watched && <span className="calendar-event__watched">Realizada</span>}
+        {voting && <span className="calendar-event__vote-label">Votar</span>}
+      </div>
+      {responses && arg.votingMembers.length > 0 && (
+        <div className="calendar-event__voters" role="group" aria-label="Respuestas a esta fecha">
+          {arg.votingMembers.map((member) => {
+            const response = responses.get(member.id)
+            const label = member.display_name + ': ' + (response ? DATE_VOTE_LABEL[response] : 'Sin voto')
+            return (
+              <span className="calendar-event__voter" key={member.id} data-response={response ?? 'none'}
+                role="img" aria-label={label} title={label}>
+                <MemberAvatar member={member} size="small" />
+              </span>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -291,6 +315,7 @@ function CalendarEventContent(arg: {
 export default function CalendarPage() {
   const { user, profile, loading: authLoading } = useAuth()
   const [viewMode, setViewMode] = useState<ViewMode>('month')
+  const [suggestionBoxOpen, setSuggestionBoxOpen] = useState(false)
   const [today, setToday] = useState(() => dateKey(new Date()))
   const [referenceDate, setReferenceDate] = useState(() => santiagoDay(new Date()))
   const [miniMonth, setMiniMonth] = useState(referenceDate)
@@ -459,7 +484,7 @@ export default function CalendarPage() {
         id: 'vote-' + date.id, title: proposal.title, start: date.starts_at, end: date.ends_at,
         backgroundColor: 'var(--agenda-warning-bg)', borderColor: 'var(--agenda-warning)',
         textColor: 'var(--agenda-warning)', display: 'block', interactive: true,
-        extendedProps: { kind: 'voting', eventId: proposal.id, optionId: date.id, startsAt: date.starts_at },
+        extendedProps: { kind: 'voting', eventId: proposal.id, optionId: date.id, startsAt: date.starts_at, votes: date.votes },
       }]
     })
     const eventItems: CalendarEventItem[] = data.scheduledEvents.map((event: ScheduledEvent) => ({
@@ -762,6 +787,9 @@ export default function CalendarPage() {
         </div>
 
         <div className="agenda-topbar__actions">
+          <button type="button" className="agenda-secondary-button agenda-suggestion-trigger"
+            aria-label="Buzón de sugerencias" aria-haspopup="dialog" title="Buzón de sugerencias"
+            onClick={() => setSuggestionBoxOpen(true)}><Mailbox size={17} /><span>Buzón</span></button>
           <div className="agenda-view-switch" role="group" aria-label="Vista del calendario">
             {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
               <button
@@ -903,7 +931,7 @@ export default function CalendarPage() {
                   setVisibleRange((current) => current.start === next.start && current.end === next.end ? current : next)
                 }}
                 eventContent={(arg) => <CalendarEventContent event={arg.event} timeText={arg.timeText}
-                  availableMembers={availabilityByDay.get(arg.event.startStr)} />}
+                  availableMembers={availabilityByDay.get(arg.event.startStr)} votingMembers={data.members} />}
                 noEventsContent="No hay actividades en estas fechas."
               />
             </div>
@@ -1224,6 +1252,11 @@ export default function CalendarPage() {
             await refreshData()
           }}
         />
+      )}
+
+      {suggestionBoxOpen && (
+        <SiteSuggestionModal membersById={membersById} isAdmin={profile.role === 'admin'}
+          onClose={() => setSuggestionBoxOpen(false)} />
       )}
 
       {activeRatingEvent && (

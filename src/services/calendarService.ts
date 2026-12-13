@@ -63,7 +63,7 @@ export async function loadCalendarData(
         .eq('schedule_state', 'unscheduled')
         .order('created_at', { ascending: false }),
       supabase
-        .from('events').select(SCHEDULED_FIELDS + ', event_ratings(user_id, rating)')
+        .from('events').select(SCHEDULED_FIELDS + ', event_ratings(user_id, rating, comment)')
         .in('status', ['approved', 'completed']).eq('schedule_state', 'scheduled')
         .lte('ends_at', now).order('ends_at', { ascending: false }),
     ])
@@ -97,13 +97,13 @@ export async function loadCalendarData(
     ...rawBacklog.map((event) => event.cover_path),
   ]
 
-  // Resumen ligero de opciones abiertas y votantes únicos para las tarjetas de la bandeja.
+  // Carga las respuestas por fecha para el calendario y cuenta votantes únicos para la bandeja.
   const backlogIds = rawBacklog.map((event) => event.id)
   const openOptionsPromise =
     backlogIds.length > 0
       ? supabase
           .from('event_date_options')
-          .select('id, event_id, starts_at, ends_at, date_option_votes(user_id)')
+          .select('id, event_id, starts_at, ends_at, date_option_votes(user_id, response)')
           .in('event_id', backlogIds)
           .eq('status', 'open')
       : Promise.resolve({ data: [], error: null })
@@ -124,11 +124,11 @@ export async function loadCalendarData(
     const viewEnd = Date.parse(rangeEnd)
     const currentTime = Date.parse(now)
     for (const { date_option_votes, ...date } of openOptionsResult.data as Array<
-      OpenVotingDate & { date_option_votes?: Array<{ user_id: string }> | null }
+      Omit<OpenVotingDate, 'votes'> & { date_option_votes: OpenVotingDate['votes'] | null }
     >) {
       const startsAt = Date.parse(date.starts_at)
       if (startsAt > currentTime && startsAt < viewEnd && Date.parse(date.ends_at) > viewStart) {
-        votingDates.push(date)
+        votingDates.push({ ...date, votes: date_option_votes ?? [] })
       }
       openOptionsCountByEvent.set(
         date.event_id,

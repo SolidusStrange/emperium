@@ -104,13 +104,16 @@ export interface ScheduledEvent extends EventCatalogFields {
 export interface ActivityRating {
   user_id: string
   rating: number
+  comment: string | null
 }
 
 export interface CompletedActivity extends ScheduledEvent {
   ratings: ActivityRating[]
 }
 
-export type OpenVotingDate = Pick<EventDateOption, 'id' | 'event_id' | 'starts_at' | 'ends_at'>
+export type OpenVotingDate = Pick<EventDateOption, 'id' | 'event_id' | 'starts_at' | 'ends_at'> & {
+  votes: Array<Pick<DateOptionVote, 'user_id' | 'response'>>
+}
 
 // Evento aprobado que todavía no tiene fecha definitiva; aparece en la bandeja inferior.
 export interface BacklogEvent extends EventCatalogFields {

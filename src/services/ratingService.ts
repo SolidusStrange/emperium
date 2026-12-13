@@ -1,10 +1,16 @@
 import { supabase } from '../lib/supabase'
 
-export async function saveActivityRating(eventId: string, userId: string, rating: number) {
-  if (!Number.isInteger(rating) || rating < 1 || rating > 10) {
-    throw new Error('Elige una nota entera del 1 al 10.')
+export const RATING_COMMENT_MAX_LENGTH = 1000
+
+export async function saveActivityRating(eventId: string, userId: string, input: string, comment: string) {
+  const value = input.trim()
+  if (!/^(?:[1-9](?:[.,]\d)?|10(?:[.,]0)?)$/.test(value)) {
+    throw new Error('Escribe una nota del 1 al 10 con un decimal como máximo.')
   }
+
+  const rating = Number(value.replace(',', '.'))
   const { error } = await supabase.from('event_ratings')
-    .upsert({ event_id: eventId, user_id: userId, rating }, { onConflict: 'event_id,user_id' })
+    .upsert({ event_id: eventId, user_id: userId, rating, comment: comment.trim() || null },
+      { onConflict: 'event_id,user_id' })
   if (error) throw new Error(`No se pudo guardar la valoración: ${error.message}`)
 }
