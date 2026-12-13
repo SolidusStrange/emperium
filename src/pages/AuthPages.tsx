@@ -17,9 +17,6 @@ function AuthLayout({ children }: { children: ReactNode }) {
           <Brand />
         </Link>
         {children}
-        <p className="auth-footer">
-          Organiza encuentros entre amigos
-        </p>
       </section>
     </main>
   )
@@ -60,7 +57,6 @@ export function LoginPage() {
     <AuthLayout>
       <div className="auth-heading">
         <h1>Bienvenido</h1>
-        <p>Ingresa a tu comunidad de amigos.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="auth-form">
@@ -103,10 +99,6 @@ export function LoginPage() {
         </button>
       </form>
 
-      <p className="auth-alternative">
-        Las cuentas son administradas por el propietario de la comunidad.
-        Solicita tus credenciales para acceder.
-      </p>
     </AuthLayout>
   )
 }

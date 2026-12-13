@@ -39,6 +39,16 @@
   margin-bottom: 36px;
 }
 
+.auth-card > .brand {
+  font-size: clamp(30px, 8vw, 38px);
+  gap: var(--space-md);
+}
+
+.auth-card > .brand .emperium-logo {
+  width: 52px;
+  height: 52px;
+}
+
 .auth-heading {
   margin-bottom: 26px;
 }

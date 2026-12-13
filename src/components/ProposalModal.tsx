@@ -322,7 +322,7 @@ export default function ProposalModal({
               id="proposal-title"
               type="text"
               maxLength={PROPOSAL_TITLE_MAX_LENGTH}
-              placeholder="Ej. Maratón de Dune o Noche de Mario Kart"
+              placeholder="Ej: Jugar Ravenswatch o ver una peli pendiente"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               disabled={isBusy}
@@ -342,7 +342,6 @@ export default function ProposalModal({
               id="proposal-description"
               rows={3}
               maxLength={PROPOSAL_DESCRIPTION_MAX_LENGTH}
-              placeholder="Cuenta brevemente de qué se trata, dónde podría ser o qué hace falta llevar."
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               disabled={isBusy}
