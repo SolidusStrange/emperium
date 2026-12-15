@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Download, ListChecks, Lock, Plus, Trophy, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Download, ExternalLink, ListChecks, Lock, Pencil, Plus, Trophy } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import PollEditorForm from '../components/PollEditorForm'
+import PollHistory from '../components/PollHistory'
 import {
-  createPoll, loadPollBoard, pollsAvailable, pollWinners, savePollVote, updatePollRound,
-  type MemberPoll, type PollBoard, type PollRoundAction,
+  loadPollBoard, pollsAvailable, pollWinners, savePoll, savePollVote, updatePollRound,
+  type MemberPoll, type PollBoard, type PollInput, type PollRoundAction,
 } from '../services/pollService'
 import './PollsPage.css'
 
@@ -31,58 +33,18 @@ export function PollsLink({ isAdmin }: { isAdmin: boolean }) {
   return <Link to="/votaciones" className="primary-button button-link">Votaciones</Link>
 }
 
-function NewPollForm({ busy, onCancel, onCreate }: {
-  busy: boolean
-  onCancel: () => void
-  onCreate: (title: string, options: string[], multiple: boolean) => void
-}) {
-  const nextKey = useRef(2)
-  const [title, setTitle] = useState('')
-  const [options, setOptions] = useState([{ key: 0, label: '' }, { key: 1, label: '' }])
-  const [multiple, setMultiple] = useState(false)
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    onCreate(title, options.map(option => option.label), multiple)
+function PollLink({ url, label }: { url: string | null; label: string }) {
+  if (!url) return null
+  let link: URL
+  try {
+    link = new URL(url)
+  } catch {
+    return null
   }
-
+  if (link.protocol !== 'https:' && link.protocol !== 'http:') return null
   return (
-    <form className="poll-form" onSubmit={submit}>
-      <h2>Nueva postulación</h2>
-      <label className="poll-field">Título
-        <input required maxLength={120} value={title} onChange={event => setTitle(event.target.value)}
-          placeholder="El mejor compañero" />
-      </label>
-      <label className="poll-field">Modalidad de voto
-        <select value={multiple ? 'multiple' : 'single'} onChange={event => setMultiple(event.target.value === 'multiple')}>
-          <option value="single">Una opción por persona</option>
-          <option value="multiple">Varias opciones por persona</option>
-        </select>
-      </label>
-      <fieldset className="poll-options">
-        <legend>Opciones</legend>
-        {options.map((option, index) => (
-          <div className="poll-option-field" key={option.key}>
-            <input aria-label={`Opción ${index + 1}`} placeholder={`Opción ${index + 1}`} required
-              maxLength={100} value={option.label}
-              onChange={event => setOptions(options.map(item =>
-                item.key === option.key ? { ...item, label: event.target.value } : item))} />
-            {options.length > 2 && (
-              <button type="button" className="poll-button" aria-label={`Quitar opción ${index + 1}`}
-                onClick={() => setOptions(options.filter(item => item.key !== option.key))}><X size={16} /></button>
-            )}
-          </div>
-        ))}
-        <button type="button" className="poll-button" disabled={options.length >= 20}
-          onClick={() => setOptions([...options, { key: nextKey.current++, label: '' }])}>
-          <Plus size={16} /> Agregar opción
-        </button>
-      </fieldset>
-      <div className="poll-actions">
-        <button type="submit" className="poll-button poll-primary" disabled={busy}>Publicar postulación</button>
-        <button type="button" className="poll-button" disabled={busy} onClick={onCancel}>Cancelar</button>
-      </div>
-    </form>
+    <a className="poll-external" href={link.href} target="_blank" rel="noopener noreferrer"
+      aria-label={label}><ExternalLink size={15} aria-hidden="true" /> Abrir enlace</a>
   )
 }
 
@@ -101,14 +63,17 @@ function PollBallot({ poll, open, busy, onVote }: {
       <fieldset className="poll-options" disabled={!open || busy}>
         <legend>{poll.allowMultiple ? 'Puedes elegir varias opciones' : 'Elige una opción'}</legend>
         {poll.options.map(option => (
-          <label className="poll-choice" key={option.id}>
-            <input type={poll.allowMultiple ? 'checkbox' : 'radio'} name={poll.id}
-              checked={selection.includes(option.id)}
-              onChange={event => setDraft(poll.allowMultiple
-                ? (event.target.checked ? [...selection, option.id] : selection.filter(id => id !== option.id))
-                : [option.id])} />
-            <span>{option.label}</span>
-          </label>
+          <div className="poll-choice" key={option.id}>
+            <label>
+              <input type={poll.allowMultiple ? 'checkbox' : 'radio'} name={poll.id}
+                checked={selection.includes(option.id)}
+                onChange={event => setDraft(poll.allowMultiple
+                  ? (event.target.checked ? [...selection, option.id] : selection.filter(id => id !== option.id))
+                  : [option.id])} />
+              <span>{option.label}</span>
+            </label>
+            <PollLink url={option.url} label={`Abrir enlace de ${option.label}`} />
+          </div>
         ))}
       </fieldset>
       {open && (
@@ -140,7 +105,14 @@ function PollResults({ poll }: { poll: MemberPoll }) {
         <thead><tr><th scope="col">Opción</th><th scope="col">Votos</th></tr></thead>
         <tbody>
           {[...poll.options].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0)).map(option => (
-            <tr key={option.id}><th scope="row">{option.label}</th><td>{option.votes ?? 0}</td></tr>
+            <tr key={option.id}>
+              <th scope="row">
+                <span className="poll-result-option">{option.label}
+                  <PollLink url={option.url} label={`Abrir enlace de ${option.label}`} />
+                </span>
+              </th>
+              <td>{option.votes ?? 0}</td>
+            </tr>
           ))}
         </tbody>
         <tfoot><tr><th scope="row">Total de votos</th><td>{total}</td></tr></tfoot>
@@ -152,7 +124,7 @@ function PollResults({ poll }: { poll: MemberPoll }) {
 export default function PollsPage({ isAdmin }: { isAdmin: boolean }) {
   const [board, setBoard] = useState<PollBoard | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [editor, setEditor] = useState<'create' | 'edit' | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -206,13 +178,22 @@ export default function PollsPage({ isAdmin }: { isAdmin: boolean }) {
   const open = Boolean(board?.enabled && board.roundId && !board.closedAt)
   const selected = board?.polls.find(poll => poll.id === selectedId) ?? board?.polls[0]
 
+  function submitPoll(input: PollInput) {
+    const roundId = board?.roundId
+    if (!roundId) return
+    void run(async () => {
+      setSelectedId(await savePoll(roundId, input))
+      setEditor(null)
+    }, input.id ? 'Cambios guardados.' : '')
+  }
+
   function manage(action: PollRoundAction) {
     if (!board) return
     if (action === 'close' && !window.confirm('¿Cerrar la votación y publicar los resultados de todas las postulaciones?')) return
     if (action === 'new' && !window.confirm('¿Iniciar una nueva ronda? La página pasará a mostrar las nuevas postulaciones.')) return
     void run(async () => {
       await updatePollRound(action, board.roundId)
-      setCreating(false)
+      setEditor(null)
     })
   }
 
@@ -261,37 +242,40 @@ export default function PollsPage({ isAdmin }: { isAdmin: boolean }) {
         <div className="poll-layout">
           <aside className="poll-panel poll-sidebar" aria-label="Postulaciones">
             <h2><ListChecks size={18} /> Postulaciones</h2>
-            {open && <button type="button" className="poll-button poll-primary" disabled={busy} onClick={() => setCreating(true)}>
+            {open && <button type="button" className="poll-button poll-primary" disabled={busy} onClick={() => setEditor('create')}>
               <Plus size={16} /> Nueva postulación
             </button>}
             {board.polls.length === 0 && <p className="poll-muted">Aún no hay postulaciones.</p>}
             <ul>
               {board.polls.map(poll => (
                 <li key={poll.id}>
-                  <button type="button" className="poll-item" aria-pressed={!creating && selected?.id === poll.id}
-                    onClick={() => { setSelectedId(poll.id); setCreating(false) }}>{poll.title}</button>
+                  <button type="button" className="poll-item" aria-pressed={editor !== 'create' && selected?.id === poll.id}
+                    onClick={() => { setSelectedId(poll.id); setEditor(null) }}>{poll.title}</button>
                 </li>
               ))}
             </ul>
           </aside>
           <section className="poll-panel poll-detail" aria-label="Detalle de la postulación">
-            {creating && open && board.roundId ? (
-              <NewPollForm busy={busy} onCancel={() => setCreating(false)}
-                onCreate={(title, options, multiple) => {
-                  const roundId = board.roundId
-                  if (!roundId) return
-                  void run(async () => {
-                    setSelectedId(await createPoll(roundId, title, options, multiple))
-                    setCreating(false)
-                  })
-                }} />
+            {editor && open && (editor === 'create' || selected) ? (
+              <PollEditorForm key={editor === 'edit' ? selected?.id : board.roundId}
+                poll={editor === 'edit' ? selected : undefined}
+                busy={busy} onCancel={() => setEditor(null)} onSave={submitPoll} />
             ) : selected ? (
               <>
-                <h2>{selected.title}</h2>
+                <div className="poll-detail-heading">
+                  <h2>{selected.title}</h2>
+                  {open && <button type="button" className="poll-button" disabled={busy} onClick={() => setEditor('edit')}>
+                    <Pencil size={16} /> Editar postulación
+                  </button>}
+                </div>
+                {selected.url && <p className="poll-published-link">
+                  <PollLink url={selected.url} label="Abrir enlace de la postulación" />
+                </p>}
                 {board.closedAt
                   ? <PollResults poll={selected} />
-                  : <PollBallot key={selected.id} poll={selected} open={open} busy={busy}
-                    onVote={options => run(() => savePollVote(selected.id, options), options.length ? 'Voto guardado.' : 'Voto retirado.')} />}
+                  : <PollBallot key={`${selected.id}-${selected.revision}`} poll={selected} open={open} busy={busy}
+                    onVote={options => run(() => savePollVote(selected, options), options.length ? 'Voto guardado.' : 'Voto retirado.')} />}
+                <PollHistory key={selected.id} poll={selected} />
               </>
             ) : (
               <p className="poll-muted">{open ? 'Crea una postulación para empezar a votar.' : 'No hay postulaciones para mostrar.'}</p>

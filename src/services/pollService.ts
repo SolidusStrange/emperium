@@ -3,13 +3,27 @@ import { supabase } from '../lib/supabase'
 export interface PollOption {
   id: string
   label: string
+  url: string | null
   votes: number | null
+}
+
+interface PollEditor {
+  editor: string
+  at: string
+}
+
+export interface PollEdit extends PollEditor {
+  revision: number
+  changes: string[]
 }
 
 export interface MemberPoll {
   id: string
   title: string
+  url: string | null
   allowMultiple: boolean
+  revision: number
+  lastEdit: PollEditor | null
   options: PollOption[]
   myOptions: string[]
 }
@@ -22,6 +36,15 @@ export interface PollBoard {
 }
 
 export type PollRoundAction = 'enable' | 'disable' | 'close' | 'new'
+
+export interface PollInput {
+  id: string | null
+  revision: number | null
+  title: string
+  url: string
+  multiple: boolean
+  options: { id: string | null; label: string; url: string }[]
+}
 
 export async function pollsAvailable(): Promise<boolean> {
   const { data, error } = await supabase.rpc('member_polls_available')
@@ -40,16 +63,25 @@ export async function updatePollRound(action: PollRoundAction, roundId: string |
   if (error) throw new Error(error.message)
 }
 
-export async function createPoll(roundId: string, title: string, options: string[], multiple: boolean): Promise<string> {
-  const { data, error } = await supabase.rpc('create_member_poll', {
-    p_round_id: roundId, p_title: title, p_options: options, p_allow_multiple: multiple,
+export async function savePoll(roundId: string, poll: PollInput): Promise<string> {
+  const { data, error } = await supabase.rpc('save_member_poll', {
+    p_round_id: roundId, p_poll_id: poll.id, p_revision: poll.revision,
+    p_title: poll.title, p_url: poll.url, p_options: poll.options, p_allow_multiple: poll.multiple,
   })
   if (error) throw new Error(error.message)
   return data as string
 }
 
-export async function savePollVote(pollId: string, options: string[]) {
-  const { error } = await supabase.rpc('vote_member_poll', { p_poll_id: pollId, p_option_ids: options })
+export async function loadPollHistory(pollId: string): Promise<PollEdit[]> {
+  const { data, error } = await supabase.rpc('member_poll_history', { p_poll_id: pollId })
+  if (error) throw new Error(error.message)
+  return data as PollEdit[]
+}
+
+export async function savePollVote(poll: MemberPoll, options: string[]) {
+  const { error } = await supabase.rpc('vote_member_poll_reviewed', {
+    p_poll_id: poll.id, p_option_ids: options, p_revision: poll.revision,
+  })
   if (error) throw new Error(error.message)
 }
 

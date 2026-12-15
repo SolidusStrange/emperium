@@ -95,6 +95,8 @@ Steam Store consulta sus endpoints JSON para buscar títulos y obtener las ficha
 
 La sección **Votaciones** requiere la migración `018_member_polls.sql` en Supabase antes de publicar el frontend que la incluye. Desde el inicio, un administrador puede abrir **Votaciones** y habilitar la sección para los miembros aprobados. Al deshabilitarla, la ronda se conserva y se pausa la participación. Al cerrarla, se publican los resultados y se habilita la exportación a Excel.
 
+La migración `019_collaborative_member_polls.sql` permite que un miembro aprobado edite el título, las opciones y los enlaces de una postulación abierta, y agregue opciones. Los votos existentes se conservan y el historial muestra quién hizo cada cambio.
+
 1. En GitHub, guarda `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Settings → Secrets and variables → Actions → Variables → Repository variables**.
 2. En **Settings → Pages**, elige **GitHub Actions** como fuente. Cada push a `main` inicia **Publicar Emperium en GitHub Pages**. También puedes lanzar el flujo manualmente desde **Actions**.
 3. En **Supabase → Authentication → URL Configuration**, configura la URL del sitio y las rutas de retorno de autenticación que uses.
