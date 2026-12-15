@@ -6,6 +6,7 @@ import { useAuth } from './contexts/AuthContext'
 import { LoginPage } from './pages/AuthPages'
 import { ChangePasswordPage } from './pages/ChangePassword'
 import AdminPage from './pages/AdminPage'
+import PollsPage, { PollsLink } from './pages/PollsPage'
 import { AppCredits } from './components/AppCredits'
 import Brand from './components/Brand'
 import AvatarSettings from './components/AvatarSettings'
@@ -141,6 +142,7 @@ function HomePage() {
         <Link to="/calendar" className="primary-button button-link">
           Abrir calendario
         </Link>
+        <PollsLink isAdmin={profile.role === 'admin'} />
 
         {profile.role === 'admin' && (
           <Link to="/admin" className="primary-button button-link">
@@ -177,6 +179,16 @@ function AdminOnly({ children }: { children: ReactNode }) {
   return children
 }
 
+function PollsRoute() {
+  const { user, profile, loading } = useAuth()
+  if (loading) return <LoadingPage />
+  if (!user) return <Navigate to="/login" replace />
+  if (!profile || profile.membership_status !== 'approved' || profile.must_change_password) {
+    return <Navigate to="/" replace />
+  }
+  return <PollsPage key={user.id} isAdmin={profile.role === 'admin'} />
+}
+
 // Mapa de rutas de la aplicación. Las páginas protegidas validan su sesión y permisos.
 function App() {
   return (
@@ -186,6 +198,7 @@ function App() {
         element={<CalendarPage />}
       />
       <Route path="/" element={<HomePage/>} />
+      <Route path="/votaciones" element={<PollsRoute />} />
       <Route
         path="/login"
         element={
