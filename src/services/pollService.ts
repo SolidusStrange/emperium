@@ -20,7 +20,6 @@ export interface PollEdit extends PollEditor {
 export interface MemberPoll {
   id: string
   title: string
-  url: string | null
   allowMultiple: boolean
   revision: number
   lastEdit: PollEditor | null
@@ -41,7 +40,6 @@ export interface PollInput {
   id: string | null
   revision: number | null
   title: string
-  url: string
   multiple: boolean
   options: { id: string | null; label: string; url: string }[]
 }
@@ -66,10 +64,15 @@ export async function updatePollRound(action: PollRoundAction, roundId: string |
 export async function savePoll(roundId: string, poll: PollInput): Promise<string> {
   const { data, error } = await supabase.rpc('save_member_poll', {
     p_round_id: roundId, p_poll_id: poll.id, p_revision: poll.revision,
-    p_title: poll.title, p_url: poll.url, p_options: poll.options, p_allow_multiple: poll.multiple,
+    p_title: poll.title, p_url: null, p_options: poll.options, p_allow_multiple: poll.multiple,
   })
   if (error) throw new Error(error.message)
   return data as string
+}
+
+export async function deletePoll(pollId: string, revision: number) {
+  const { error } = await supabase.rpc('delete_member_poll', { p_poll_id: pollId, p_revision: revision })
+  if (error) throw new Error(error.message)
 }
 
 export async function loadPollHistory(pollId: string): Promise<PollEdit[]> {

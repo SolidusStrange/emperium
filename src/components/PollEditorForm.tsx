@@ -1,16 +1,17 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, Trash2, X } from 'lucide-react'
 import type { MemberPoll, PollInput } from '../services/pollService'
 
-export default function PollEditorForm({ poll, busy, onCancel, onSave }: {
+export default function PollEditorForm({ poll, busy, onCancel, onSave, onDelete }: {
   poll?: MemberPoll
   busy: boolean
   onCancel: () => void
   onSave: (input: PollInput) => void
+  onDelete: (id: string, revision: number) => void
 }) {
   const [revision] = useState(poll?.revision ?? null)
   const [title, setTitle] = useState(poll?.title ?? '')
-  const [url, setUrl] = useState(poll?.url ?? '')
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [multiple, setMultiple] = useState(poll?.allowMultiple ?? false)
   const [options, setOptions] = useState(() => poll
     ? poll.options.map(({ id, label, url }, key) => ({ key, id: id as string | null, label, url: url ?? '' }))
@@ -20,7 +21,7 @@ export default function PollEditorForm({ poll, busy, onCancel, onSave }: {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     onSave({
-      id: poll?.id ?? null, revision, title, url, multiple,
+      id: poll?.id ?? null, revision, title, multiple,
       options: options.map(({ id, label, url }) => ({ id, label, url })),
     })
   }
@@ -31,10 +32,6 @@ export default function PollEditorForm({ poll, busy, onCancel, onSave }: {
       <label className="poll-field">Título
         <input required maxLength={120} value={title} onChange={event => setTitle(event.target.value)}
           placeholder="El mejor compañero" />
-      </label>
-      <label className="poll-field">Enlace de la postulación (opcional)
-        <input type="url" maxLength={2000} value={url} onChange={event => setUrl(event.target.value)}
-          placeholder="https://..." />
       </label>
       <label className="poll-field">Modalidad de voto
         <select value={multiple ? 'multiple' : 'single'} disabled={Boolean(poll)}
@@ -73,7 +70,24 @@ export default function PollEditorForm({ poll, busy, onCancel, onSave }: {
           {poll ? 'Guardar cambios' : 'Publicar postulación'}
         </button>
         <button type="button" className="poll-button" disabled={busy} onClick={onCancel}>Cancelar</button>
+        {poll && !confirmingDelete && (
+          <button type="button" className="poll-button poll-danger" disabled={busy} onClick={() => setConfirmingDelete(true)}>
+            <Trash2 size={16} /> Eliminar postulación
+          </button>
+        )}
       </div>
+      {poll && revision !== null && confirmingDelete && (
+        <div className="poll-delete-warning">
+          <p role="alert">Se eliminará permanentemente «{poll.title}», junto con sus opciones, su historial y todos sus votos.</p>
+          <div className="poll-actions">
+            <button type="button" className="poll-button poll-danger" disabled={busy}
+              onClick={() => onDelete(poll.id, revision)}>Confirmar eliminación</button>
+            <button type="button" className="poll-button" disabled={busy} onClick={() => setConfirmingDelete(false)}>
+              Conservar postulación
+            </button>
+          </div>
+        </div>
+      )}
     </form>
   )
 }

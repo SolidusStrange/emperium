@@ -106,7 +106,8 @@
 .poll-detail-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
 .poll-detail-heading h2 { margin: 0; }
 .poll-external { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--agenda-accent-soft); text-decoration: underline; text-underline-offset: 3px; font-size: .86rem; }
-.poll-published-link { margin: 0 0 16px; }
+.poll-delete-warning { padding: 14px; border: 1px solid var(--agenda-danger); border-radius: var(--radius-control); background: var(--agenda-danger-bg); }
+.poll-delete-warning p { margin: 0 0 12px; overflow-wrap: anywhere; }
 .poll-result-option { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .poll-history { display: grid; gap: 6px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--agenda-border); }
 .poll-history summary { cursor: pointer; color: var(--agenda-accent-soft); font-weight: 650; }

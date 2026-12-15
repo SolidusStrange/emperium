@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import PollEditorForm from '../components/PollEditorForm'
 import PollHistory from '../components/PollHistory'
 import {
-  loadPollBoard, pollsAvailable, pollWinners, savePoll, savePollVote, updatePollRound,
+  deletePoll, loadPollBoard, pollsAvailable, pollWinners, savePoll, savePollVote, updatePollRound,
   type MemberPoll, type PollBoard, type PollInput, type PollRoundAction,
 } from '../services/pollService'
 import './PollsPage.css'
@@ -259,7 +259,12 @@ export default function PollsPage({ isAdmin }: { isAdmin: boolean }) {
             {editor && open && (editor === 'create' || selected) ? (
               <PollEditorForm key={editor === 'edit' ? selected?.id : board.roundId}
                 poll={editor === 'edit' ? selected : undefined}
-                busy={busy} onCancel={() => setEditor(null)} onSave={submitPoll} />
+                busy={busy} onCancel={() => setEditor(null)} onSave={submitPoll}
+                onDelete={(id, revision) => void run(async () => {
+                  await deletePoll(id, revision)
+                  setSelectedId(null)
+                  setEditor(null)
+                }, 'Postulación eliminada.')} />
             ) : selected ? (
               <>
                 <div className="poll-detail-heading">
@@ -268,9 +273,6 @@ export default function PollsPage({ isAdmin }: { isAdmin: boolean }) {
                     <Pencil size={16} /> Editar postulación
                   </button>}
                 </div>
-                {selected.url && <p className="poll-published-link">
-                  <PollLink url={selected.url} label="Abrir enlace de la postulación" />
-                </p>}
                 {board.closedAt
                   ? <PollResults poll={selected} />
                   : <PollBallot key={`${selected.id}-${selected.revision}`} poll={selected} open={open} busy={busy}
