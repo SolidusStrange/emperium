@@ -4,6 +4,7 @@
  */
 
 import {
+  BookOpen,
   CalendarDays,
   Film,
   Gamepad2,
@@ -16,7 +17,7 @@ import {
 import type { EventCategory } from '../types/calendar'
 
 interface CategoryIconProps {
-  category: EventCategory
+  category: EventCategory | 'manga'
   size?: number
 }
 
@@ -28,6 +29,8 @@ export default function CategoryIcon({ category, size = 16 }: CategoryIconProps)
       return <Tv size={size} />
     case 'anime':
       return <Sparkles size={size} />
+    case 'manga':
+      return <BookOpen size={size} />
     case 'game':
       return <Gamepad2 size={size} />
     case 'meal':

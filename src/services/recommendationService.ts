@@ -1,8 +1,7 @@
 import { supabase } from '../lib/supabase'
-import type { EventCategory, ProposalAuthor } from '../types/calendar'
+import type { ProposalAuthor } from '../types/calendar'
+import type { RecommendationCategory } from '../lib/recommendationCategories'
 import { resolveMemberAvatars } from './memberService'
-
-export type RecommendationCategory = EventCategory | 'manga'
 
 export type RecommendationVote = 'like' | 'dislike'
 

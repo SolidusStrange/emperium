@@ -8,7 +8,8 @@ import { MemberAvatar } from '../components/MemberIdentity'
 import RecommendationForm from '../components/RecommendationForm'
 import { decodeHtmlEntities } from '../lib/decodeHtmlEntities'
 import { loadSteamReviews } from '../services/catalogService'
-import { categoryLabel, getSafeExternalHref } from '../lib/eventHelpers'
+import { RECOMMENDATION_CATEGORY_OPTIONS, type RecommendationCategory } from '../lib/recommendationCategories'
+import { getSafeExternalHref } from '../lib/eventHelpers'
 import {
   loadRecommendationMembers,
   loadRecommendations,
@@ -86,7 +87,7 @@ function RecommendationCard({ item, userId, members, onVote, onEdit }: {
           loading="lazy" />}
         <div className="recommendation-card__artwork">
           {coverUrl ? <img src={coverUrl} alt="" loading="lazy" onError={() => setBrokenImage(coverUrl)} />
-            : <CategoryIcon category={item.category === 'manga' ? 'anime' : item.category} size={27} />}
+            : <CategoryIcon category={item.category} size={27} />}
         </div>
         {reviews && <div className="recommendation-card__steam">
           <small>Steam</small>
@@ -97,12 +98,11 @@ function RecommendationCard({ item, userId, members, onVote, onEdit }: {
       </div>
       <div className="recommendation-card__body">
         <div>
-          <small className="recommendation-card__category">{item.category === 'manga' ? 'Manga' : categoryLabel(item.category)}</small>
-          <h2>{item.title}</h2>
+          <h3>{item.title}</h3>
           <p>{isGame ? decodeHtmlEntities(item.description) : item.description}</p>
         </div>
         <div className="recommendation-card__reason">
-          <h3>Por qué se recomienda</h3>
+          <h4>Por qué se recomienda</h4>
           <p>{item.reason}</p>
         </div>
         {error && <p role="alert" className="agenda-inline-message agenda-inline-message--error">{error}</p>}
@@ -153,6 +153,7 @@ function RecommendationCard({ item, userId, members, onVote, onEdit }: {
 export default function RecommendationsPage({ userId }: { userId: string }) {
   const [items, setItems] = useState<Recommendation[]>([])
   const [members, setMembers] = useState<ReadonlyMap<string, ProposalAuthor>>(new Map())
+  const [filter, setFilter] = useState<RecommendationCategory | 'all'>('all')
   const [editor, setEditor] = useState<Recommendation | 'new' | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -182,6 +183,15 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
     }))
   }
 
+  const byCategory = new Map<RecommendationCategory, Recommendation[]>()
+  for (const item of items) {
+    const group = byCategory.get(item.category)
+    if (group) group.push(item)
+    else byCategory.set(item.category, [item])
+  }
+  const availableCategories = RECOMMENDATION_CATEGORY_OPTIONS.filter(({ value }) => byCategory.has(value))
+  const activeFilter = filter !== 'all' && byCategory.has(filter) ? filter : 'all'
+
   return (
     <main className="agenda-app recommendations-page">
       <header className="recommendations-page__topbar">
@@ -191,8 +201,16 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
       <section className="recommendations-page__content" aria-labelledby="recommendations-title">
         <div className="recommendations-page__heading">
           <h1 id="recommendations-title">Recomendaciones</h1>
-          <button type="button" className="agenda-primary-button recommendations-page__add"
-            disabled={loading || Boolean(error)} onClick={() => setEditor('new')}><Plus size={17} /> Añadir recomendación</button>
+          <div className="recommendations-page__actions">
+            <select className="recommendations-page__filter" aria-label="Filtrar por categoría"
+              disabled={availableCategories.length === 0} value={activeFilter}
+              onChange={(event) => setFilter(event.target.value as RecommendationCategory | 'all')}>
+              <option value="all">Todas las categorías</option>
+              {availableCategories.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <button type="button" className="agenda-primary-button recommendations-page__add"
+              disabled={loading || Boolean(error)} onClick={() => setEditor('new')}><Plus size={17} /> Añadir recomendación</button>
+          </div>
         </div>
         {loading && <p role="status">Cargando recomendaciones…</p>}
         {error && (
@@ -206,16 +224,31 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
           </div>
         )}
         {!loading && !error && items.length === 0 && <p className="recommendations-page__empty">Aún no hay recomendaciones.</p>}
-        <div className="recommendations-grid">
-          {items.map((item) => <RecommendationCard key={item.id} item={item} userId={userId} members={members} onVote={updateVote} onEdit={() => setEditor(item)} />)}
-        </div>
+        {availableCategories.filter(({ value }) => activeFilter === 'all' || value === activeFilter)
+          .map(({ value, label }) => (
+            <section key={value} className="recommendations-group" data-category={value}
+              aria-labelledby={'recommendations-category-' + value}>
+              <header className="recommendations-group__label">
+                <CategoryIcon category={value} size={27} />
+                <h2 id={'recommendations-category-' + value}>{label}</h2>
+              </header>
+              <div className="recommendations-grid">
+                {byCategory.get(value)?.map((item) => (
+                  <RecommendationCard key={item.id} item={item} userId={userId} members={members}
+                    onVote={updateVote} onEdit={() => setEditor(item)} />
+                ))}
+              </div>
+            </section>
+          ))}
       </section>
       {editor && <RecommendationForm item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)}
         onSaved={(item) => {
           setItems((current) => editor === 'new' ? [item, ...current] : current.map((row) => row.id === item.id ? item : row))
+          if (activeFilter !== 'all') setFilter(item.category)
           setEditor(null)
         }} onDeleted={(id) => {
           setItems((current) => current.filter((item) => item.id !== id))
+          if (activeFilter !== 'all' && byCategory.get(activeFilter)?.length === 1) setFilter('all')
           setEditor(null)
         }} />}
     </main>

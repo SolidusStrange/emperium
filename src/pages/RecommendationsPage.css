@@ -40,6 +40,69 @@
 .recommendations-page__add { display: inline-flex; align-items: center; gap: var(--space-sm); }
 .recommendations-page__empty { color: var(--agenda-muted); }
 
+.recommendations-page__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.recommendations-page__filter {
+  min-height: 38px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--agenda-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--agenda-text);
+  background: var(--agenda-panel-alt);
+}
+.recommendations-group {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-md);
+}
+.recommendations-group + .recommendations-group { margin-top: var(--space-lg); }
+
+.recommendations-group[data-category="movie"] { --category-color: #c5afff; }
+.recommendations-group[data-category="series"] { --category-color: #a4c8ff; }
+.recommendations-group[data-category="anime"] { --category-color: #f2a8c9; }
+.recommendations-group[data-category="manga"] { --category-color: #9fd8f3; }
+.recommendations-group[data-category="game"] { --category-color: #91ddc0; }
+.recommendations-group[data-category="meal"] { --category-color: #f6c3a5; }
+.recommendations-group[data-category="outing"] { --category-color: #efd48e; }
+.recommendations-group[data-category="other"] { --category-color: #cacedb; }
+
+.recommendations-group__label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 100px;
+  padding: var(--space-sm);
+  border: 1px solid color-mix(in srgb, var(--category-color) 34%, var(--agenda-panel));
+  border-radius: var(--radius-panel);
+  color: var(--category-color);
+  background: color-mix(in srgb, var(--category-color) 14%, var(--agenda-panel));
+  text-align: center;
+}
+.recommendations-group__label h2 { margin: 0; font-size: .78rem; }
+@media (max-width: 650px) {
+  .recommendations-group { grid-template-columns: minmax(0, 1fr); }
+  .recommendations-group__label {
+    justify-self: start;
+    flex-direction: row;
+    min-height: 0;
+    padding: 8px 12px;
+  }
+  .recommendations-group__label svg { width: 19px; height: 19px; }
+}
+@media (max-width: 390px) {
+  .recommendations-page__actions { gap: 6px; }
+  .recommendations-page__filter { font-size: .8rem; padding-inline: 6px; }
+  .recommendations-page__add.agenda-primary-button { padding-inline: 8px; font-size: .8rem; }
+}
+
 .recommendations-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
@@ -119,9 +182,8 @@
   flex-direction: column;
   gap: var(--space-sm);
 }
-.recommendation-card__category { color: var(--agenda-accent-soft); font-size: .74rem; }
-.recommendation-card h2 { margin: 2px 0 5px; font-size: 1rem; overflow-wrap: anywhere; }
-.recommendation-card h3 { margin: 0 0 4px; font-size: .75rem; }
+.recommendation-card h3 { margin: 2px 0 5px; font-size: 1rem; overflow-wrap: anywhere; }
+.recommendation-card h4 { margin: 0 0 4px; font-size: .75rem; }
 .recommendation-card p {
   margin: 0;
   color: var(--agenda-muted);

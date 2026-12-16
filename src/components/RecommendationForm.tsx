@@ -2,11 +2,12 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import type { CatalogItem } from '../../supabase/functions/_shared/catalog-types'
 import { isCatalogImage } from '../../supabase/functions/_shared/catalog-types'
-import { EVENT_CATEGORY_OPTIONS, getSafeExternalHref, hasEpisodes, validateExternalUrl } from '../lib/eventHelpers'
+import { getSafeExternalHref, hasEpisodes, validateExternalUrl } from '../lib/eventHelpers'
 import {
   createRecommendation, deleteRecommendation, updateRecommendation,
-  type Recommendation, type RecommendationCategory,
+  type Recommendation,
 } from '../services/recommendationService'
+import { RECOMMENDATION_CATEGORY_OPTIONS, type RecommendationCategory } from '../lib/recommendationCategories'
 import { decodeHtmlEntities } from '../lib/decodeHtmlEntities'
 import { parseRating } from '../services/ratingService'
 import CatalogPicker from './CatalogPicker'
@@ -102,11 +103,8 @@ export default function RecommendationForm({ item, onClose, onSaved, onDeleted }
             setOriginalCover(null)
             setCatalog(null)
           }}>
-            {EVENT_CATEGORY_OPTIONS.filter(({ value }) => value !== 'other' || item?.category === 'other')
-              .flatMap(({ value, label }) => {
-                const option = <option key={value} value={value}>{label}</option>
-                return value === 'anime' ? [option, <option key="manga" value="manga">Manga</option>] : [option]
-              })}
+            {RECOMMENDATION_CATEGORY_OPTIONS.filter(({ value }) => value !== 'other' || item?.category === 'other')
+              .map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         {kind && <CatalogPicker key={kind} kind={kind} disabled={saving} selection={catalog}
