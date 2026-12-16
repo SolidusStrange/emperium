@@ -140,6 +140,9 @@ export default function ScheduledEventModal({
   const currentEvent = event
   const episode = episodeLabel(currentEvent)
   const creator = currentEvent.created_by ? membersById.get(currentEvent.created_by) : undefined
+  const selectedOption = dateHistory.find((option) => option.status === 'selected')
+  const postedById = selectedOption?.proposed_by ?? currentEvent.scheduled_by
+  const postedBy = postedById ? membersById.get(postedById) : undefined
   const watched = currentEvent.status === 'completed'
   const canChangeWatched = isAdmin && currentEvent.category === 'movie'
     && (watched || Date.parse(currentEvent.ends_at) <= openedAt)
@@ -288,7 +291,13 @@ export default function ScheduledEventModal({
           <p className="agenda-coord-description">{currentEvent.description}</p>
         )}
 
-        {creator && <div className="agenda-event-creator"><MemberIdentity member={creator} status="Creó la propuesta" /></div>}
+        {(creator || postedBy) && (
+          <div className="agenda-event-creator">
+            {creator && <MemberIdentity member={creator} status="Creó la propuesta" />}
+            {postedBy && <MemberIdentity member={postedBy}
+              status={selectedOption?.proposed_by ? 'Publicó esta fecha' : 'Programó la actividad'} />}
+          </div>
+        )}
         {canChangeWatched && (
           <div className="agenda-discord-actions">
             <button type="button" className="agenda-secondary-button" disabled={busy} onClick={() => void toggleWatched()}>

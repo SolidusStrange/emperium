@@ -56,6 +56,7 @@ import {
   updateCoordinationSettings,
   upsertDateOptionVote,
 } from '../services/coordinationService'
+import { removeProposal } from '../services/proposalService'
 import type {
   AvailabilitySlot,
   BacklogEvent,
@@ -121,6 +122,7 @@ export default function CoordinationModal({
   const [votingOptionId, setVotingOptionId] = useState<string | null>(null)
   const [deletingOptionId, setDeletingOptionId] = useState<string | null>(null)
   const [finalizing, setFinalizing] = useState(false)
+  const [removingProposal, setRemovingProposal] = useState(false)
   const [forcingDate, setForcingDate] = useState(false)
 
   const initialClosingParts = event.voting_closes_at
@@ -197,7 +199,7 @@ export default function CoordinationModal({
     addingOption ||
     votingOptionId !== null ||
     deletingOptionId !== null ||
-    finalizing
+    finalizing || removingProposal
 
   useEffect(() => {
     const handleKeyDown = (keyEvent: KeyboardEvent) => {
@@ -231,6 +233,8 @@ export default function CoordinationModal({
   const episode = episodeLabel(currentEvent)
   const canForceSchedule = isAdmin && currentEvent.category === 'movie'
   const creator = currentEvent.created_by ? membersById.get(currentEvent.created_by) : undefined
+  const selectedOption = openOptions[0]
+  const postedBy = selectedOption?.proposed_by ? membersById.get(selectedOption.proposed_by) : undefined
   const canConfigure = isAdmin || currentEvent.created_by === currentUserId
   const votingDeadlinePassed = Boolean(
     currentEvent.voting_closes_at &&
@@ -505,6 +509,21 @@ export default function CoordinationModal({
     }
   }
 
+  async function handleRemoveProposal() {
+    if (isBusy || !window.confirm('¿Eliminar «' + currentEvent.title + '» y retirar todas sus fechas del calendario para el grupo?')) return
+    setRemovingProposal(true)
+    setErrorMessage('')
+    try {
+      await removeProposal(currentEvent.id)
+      onClose()
+      await onChanged('Sugerencia eliminada del calendario y de la bandeja.')
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo eliminar la sugerencia.')
+    } finally {
+      setRemovingProposal(false)
+    }
+  }
+
   async function handleFinalizeVoting(selectedOptionId: string | null = null) {
     if (isBusy || !canConfigure || hasExpiredOptions) return
 
@@ -592,21 +611,28 @@ export default function CoordinationModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="agenda-icon-button"
-            onClick={() => !isBusy && onClose()}
-            disabled={isBusy}
-            aria-label="Cerrar editor de coordinación"
-          >
-            <X size={18} />
-          </button>
+          <div className="agenda-coord-header-actions">
+            <button type="button" className="agenda-icon-button agenda-remove-proposal"
+              disabled={isBusy} onClick={() => void handleRemoveProposal()}
+              aria-label="Eliminar sugerencia" title="Eliminar sugerencia">
+              <Trash2 size={16} />
+            </button>
+            <button type="button" className="agenda-icon-button" onClick={onClose}
+              disabled={isBusy} aria-label="Cerrar editor de coordinación">
+              <X size={18} />
+            </button>
+          </div>
         </header>
 
         {currentEvent.description && (
           <p className="agenda-coord-description">{currentEvent.description}</p>
         )}
-        {creator && <div className="agenda-event-creator"><MemberIdentity member={creator} status="Creó la propuesta" /></div> }
+        {(creator || postedBy) && (
+          <div className="agenda-event-creator">
+            {creator && <MemberIdentity member={creator} status="Creó la propuesta" />}
+            {postedBy && <MemberIdentity member={postedBy} status="Publicó esta fecha" />}
+          </div>
+        )}
 
         {errorMessage && (
           <p

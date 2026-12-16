@@ -2103,7 +2103,20 @@
 }
 .agenda-coord-history__item .member-responses { flex-basis: 100%; }
 .agenda-coord-history__item { flex-wrap: wrap; }
-.agenda-event-creator { margin: 0 0 var(--space-md); font-size: 13px; }
+.agenda-event-creator {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+  margin: 0 0 var(--space-md);
+  font-size: 13px;
+}
+.agenda-coord-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+}
 .agenda-discord-actions {
   display: flex;
   flex-wrap: wrap;

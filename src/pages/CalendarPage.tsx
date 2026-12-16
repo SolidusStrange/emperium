@@ -113,6 +113,13 @@ const TIME_FORMAT = new Intl.DateTimeFormat('es-CL', {
   hourCycle: 'h23',
 })
 
+// Limita la barra al día de inicio sin modificar el horario de la actividad.
+function calendarDisplayEnd(startsAt: string, endsAt: string): string {
+  const nextDay = santiagoDay(new Date(startsAt)).add({ days: 1 })
+  const midnight = santiagoDayStart(nextDay)
+  return Date.parse(endsAt) > Date.parse(midnight) ? midnight : endsAt
+}
+
 function dateKey(date: Date): string {
   return santiagoDay(date).toString()
 }
@@ -489,7 +496,7 @@ export default function CalendarPage() {
       const proposal = pendingById.get(date.event_id)
       if (!proposal) return []
       return [{
-        id: 'vote-' + date.id, title: titleWithEpisode(proposal), start: date.starts_at, end: date.ends_at,
+        id: 'vote-' + date.id, title: titleWithEpisode(proposal), start: date.starts_at, end: calendarDisplayEnd(date.starts_at, date.ends_at),
         backgroundColor: 'var(--agenda-warning-bg)', borderColor: 'var(--agenda-warning)',
         textColor: 'var(--agenda-warning)', display: 'block', interactive: true,
         extendedProps: { kind: 'voting', eventId: proposal.id, optionId: date.id, startsAt: date.starts_at, votes: date.votes },
@@ -499,7 +506,7 @@ export default function CalendarPage() {
       id: `event-${event.id}`,
       title: titleWithEpisode(event),
       start: event.starts_at,
-      end: event.ends_at,
+      end: calendarDisplayEnd(event.starts_at, event.ends_at),
       backgroundColor: completedIds.has(event.id) ? 'var(--agenda-hover)' : 'var(--agenda-selection)',
       borderColor: completedIds.has(event.id) ? 'var(--agenda-muted)' : 'var(--agenda-blue)',
       textColor: 'var(--agenda-text)',

@@ -103,6 +103,7 @@ export interface ScheduledEvent extends EventCatalogFields, EventEpisodeFields {
   starts_at: string
   ends_at: string
   created_by: string | null
+  scheduled_by: string | null
   coordination_status: CoordinationStatus
   discord_message_id: string | null
 }
