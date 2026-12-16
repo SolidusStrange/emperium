@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes, Link } from 'react-router-dom'
 import CalendarPage from './pages/CalendarPage'
+import RecommendationsPage from './pages/RecommendationsPage'
 
 import { useAuth } from './contexts/AuthContext'
 import { LoginPage } from './pages/AuthPages'
@@ -189,6 +190,16 @@ function PollsRoute() {
   return <PollsPage key={user.id} isAdmin={profile.role === 'admin'} />
 }
 
+function RecommendationsRoute() {
+  const { user, profile, loading } = useAuth()
+  if (loading) return <LoadingPage />
+  if (!user) return <Navigate to="/login" replace />
+  if (!profile || profile.membership_status !== 'approved' || profile.must_change_password) {
+    return <Navigate to="/" replace />
+  }
+  return <RecommendationsPage key={user.id} userId={user.id} />
+}
+
 // Mapa de rutas de la aplicación. Las páginas protegidas validan su sesión y permisos.
 function App() {
   return (
@@ -199,6 +210,7 @@ function App() {
       />
       <Route path="/" element={<HomePage/>} />
       <Route path="/votaciones" element={<PollsRoute />} />
+      <Route path="/recomendaciones" element={<RecommendationsRoute />} />
       <Route
         path="/login"
         element={

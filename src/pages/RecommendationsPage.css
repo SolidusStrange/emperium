@@ -1,0 +1,121 @@
+.agenda-recommendations-trigger.agenda-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--agenda-success);
+  background: var(--agenda-success-bg);
+  border-color: color-mix(in srgb, var(--agenda-success) 40%, transparent);
+  text-decoration: none;
+}
+.agenda-recommendations-trigger svg { flex: none; }
+@media (max-width: 960px) {
+  .agenda-recommendations-trigger.agenda-secondary-button { padding-inline: 7px; }
+  .agenda-recommendations-trigger span { display: none; }
+}
+@media (max-width: 360px) {
+  .agenda-topbar:has(.agenda-recommendations-trigger) { grid-template-columns: minmax(88px, 1fr) auto; }
+}
+
+.recommendations-page__topbar,
+.recommendations-page__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+.recommendations-page__topbar {
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--agenda-border);
+  background: var(--agenda-panel);
+}
+.recommendations-page__content {
+  width: min(100%, 1500px);
+  margin: 0 auto;
+  padding: clamp(12px, 3vw, 28px);
+}
+.recommendations-page__heading { margin-bottom: var(--space-lg); }
+.recommendations-page__heading h1 { margin: 0; font-size: clamp(1.4rem, 3vw, 2rem); }
+.recommendations-page__add { display: inline-flex; align-items: center; gap: var(--space-sm); }
+.recommendations-page__empty { color: var(--agenda-muted); }
+
+.recommendations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+  gap: var(--space-md);
+}
+.recommendation-card {
+  display: flex;
+  gap: var(--space-md);
+  min-width: 0;
+  padding: var(--space-md);
+  border: 1px solid var(--agenda-border);
+  border-radius: var(--radius-panel);
+  background: var(--agenda-panel-alt);
+}
+.recommendation-card__cover {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  align-self: start;
+  flex: 0 0 clamp(53px, 8vw, 98px);
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  color: var(--agenda-accent-soft);
+  background: var(--agenda-selection);
+}
+.recommendation-card__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.recommendation-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.recommendation-card__category { color: var(--agenda-accent-soft); font-size: .74rem; }
+.recommendation-card h2 { margin: 2px 0 5px; font-size: 1rem; overflow-wrap: anywhere; }
+.recommendation-card h3 { margin: 0 0 4px; font-size: .75rem; }
+.recommendation-card p {
+  margin: 0;
+  color: var(--agenda-muted);
+  font-size: .8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.recommendation-card__reason {
+  margin-bottom: var(--space-xs);
+  border-inline-start: 2px solid var(--agenda-success);
+  padding-inline-start: var(--space-sm);
+}
+.recommendation-card__footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: auto;
+}
+.recommendation-card__footer .agenda-icon-button { width: 34px; height: 34px; }
+.recommendation-card__author { margin-inline-start: auto; display: inline-flex; }
+.recommendation-card__voters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  align-self: stretch;
+  padding: 3px 0 3px var(--space-sm);
+  margin: 0;
+  border-inline-start: 1px solid var(--agenda-border);
+  list-style: none;
+}
+.recommendation-card__voters li { display: flex; align-items: center; gap: 4px; }
+.recommendation-card__voters li span { display: inline-flex; }
+.recommendation-vote.is-like { color: var(--agenda-success); }
+.recommendation-vote.is-dislike { color: var(--agenda-danger); }
+.recommendation-vote.is-like[aria-pressed="true"] { background: var(--agenda-success-bg); }
+.recommendation-vote.is-dislike[aria-pressed="true"] { background: var(--agenda-danger-bg); }
+.recommendation-vote[aria-pressed="true"] svg { fill: currentColor; }
+@media (max-width: 390px) {
+  .recommendation-card { gap: var(--space-sm); padding: var(--space-sm); }
+}

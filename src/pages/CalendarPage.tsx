@@ -32,6 +32,7 @@ import {
   UserRound,
   Plus,
   RefreshCw,
+  ThumbsUp,
   Trash2,
   Users,
   X,
@@ -806,6 +807,8 @@ export default function CalendarPage() {
         </div>
 
         <div className="agenda-topbar__actions">
+          <Link to="/recomendaciones" className="agenda-secondary-button agenda-recommendations-trigger"
+            aria-label="Recomendaciones" title="Recomendaciones"><ThumbsUp size={17} /><span>Recomendaciones</span></Link>
           <button type="button" className="agenda-secondary-button agenda-suggestion-trigger"
             aria-label="Buzón de sugerencias" aria-haspopup="dialog" title="Buzón de sugerencias"
             onClick={() => setSuggestionBoxOpen(true)}><Mailbox size={17} /><span>Buzón</span></button>
