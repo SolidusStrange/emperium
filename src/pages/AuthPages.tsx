@@ -4,7 +4,7 @@
  */
 
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Mail, LockKeyhole, UserRound } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import Brand from '../components/Brand'
@@ -25,6 +25,7 @@ function AuthLayout({ children }: { children: ReactNode }) {
 // Inicio de sesión tradicional con correo y contraseña temporal o definitiva.
 export function LoginPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -45,7 +46,7 @@ export function LoginPage() {
 
       if (authError) throw authError
 
-      navigate('/')
+      navigate(params.has('votar') ? '/calendar?' + params.toString() : '/')
     } catch {
       setError('No se pudo iniciar sesión. Comprueba tu correo y contraseña.')
     } finally {

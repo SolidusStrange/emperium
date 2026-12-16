@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate, Route, Routes, Link } from 'react-router-dom'
+import { Navigate, Route, Routes, Link, useSearchParams } from 'react-router-dom'
 import CalendarPage from './pages/CalendarPage'
 import RecommendationsPage from './pages/RecommendationsPage'
 
@@ -28,9 +28,10 @@ function LoadingPage() {
 // Evita que una sesión activa vuelva a las pantallas destinadas a visitantes.
 function GuestOnly({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
+  const [params] = useSearchParams()
 
   if (loading) return <LoadingPage />
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={params.has('votar') ? '/calendar?' + params.toString() : '/'} replace />
 
   return children
 }

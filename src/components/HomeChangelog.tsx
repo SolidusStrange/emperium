@@ -1,4 +1,6 @@
 const changes = [
+  { number: 22, date: '2026-12-16', summary: 'Permite al admin reenviar avisos de votación.' },
+  { number: 21, date: '2026-12-16', summary: 'Avisa por Discord al abrir votaciones de fecha.' },
   { number: 20, date: '2026-12-16', summary: 'Agrega el changelog a Inicio.' },
   { number: 19, date: '2026-12-16', summary: 'Centra portadas y corrige texto de Steam.' },
   { number: 18, date: '2026-12-16', summary: 'Edita recomendaciones y suma Manga, notas y reseñas.' },

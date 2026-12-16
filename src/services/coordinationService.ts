@@ -6,6 +6,7 @@
 
 import { EVENT_LOCATION_MAX_LENGTH } from '../lib/eventHelpers'
 import { supabase } from '../lib/supabase'
+import { invokeMemberFunction } from './edgeService'
 import type {
   DateOptionVote,
   DateVoteResponse,
@@ -101,7 +102,7 @@ export async function addEventDateOption(input: {
   eventId: string
   startsAt: string
   endsAt: string
-}): Promise<void> {
+}): Promise<{ discordSent: boolean }> {
   const startDate = new Date(input.startsAt)
   const endDate = new Date(input.endsAt)
   if (
@@ -121,13 +122,13 @@ export async function addEventDateOption(input: {
     throw new Error('Tu sesión no es válida. Inicia sesión nuevamente.')
   }
 
-  const { error } = await supabase.from('event_date_options').insert({
+  const { data, error } = await supabase.from('event_date_options').insert({
     event_id: input.eventId,
     starts_at: startDate.toISOString(),
     ends_at: endDate.toISOString(),
     proposed_by: authData.user.id,
     status: 'open',
-  })
+  }).select('id').single()
 
   if (error) {
     if (error.code === '23505') {
@@ -137,6 +138,21 @@ export async function addEventDateOption(input: {
     }
     throw new Error(`No se pudo agregar la alternativa de fecha: ${error.message}`)
   }
+
+  // La fecha ya quedó guardada aunque Discord esté caído.
+  try {
+    const notice = await invokeMemberFunction<{ sent: boolean }>('notify-date-vote', { optionId: data.id })
+    return { discordSent: notice.sent }
+  } catch {
+    return { discordSent: false }
+  }
+}
+
+export async function resendDateVoteNotice(optionId: string): Promise<void> {
+  const { sent } = await invokeMemberFunction<{ sent: boolean }>('notify-date-vote', {
+    optionId, reminderId: crypto.randomUUID(),
+  })
+  if (!sent) throw new Error('Discord no confirmó el reenvío. Revisa el canal.')
 }
 
 // Elimina únicamente una alternativa abierta cuando el creador de la opción o un admin lo solicita.

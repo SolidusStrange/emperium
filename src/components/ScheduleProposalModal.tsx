@@ -15,7 +15,7 @@ export default function ScheduleProposalModal({
   isAdmin: boolean
   onClose: () => void
   onScheduled: (startsAt: string, status: 'approved' | 'completed') => void
-  onVote: (startsAt: string) => void
+  onVote: (startsAt: string, discordSent: boolean) => void
 }) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -57,8 +57,8 @@ export default function ScheduleProposalModal({
         const status = await scheduleProposal(event.id, startsAt, endsAt, location.trim())
         onScheduled(startsAt, status)
       } else {
-        await addEventDateOption({ eventId: event.id, startsAt, endsAt })
-        onVote(startsAt)
+        const { discordSent } = await addEventDateOption({ eventId: event.id, startsAt, endsAt })
+        onVote(startsAt, discordSent)
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'No se pudo guardar la fecha de la sugerencia.')

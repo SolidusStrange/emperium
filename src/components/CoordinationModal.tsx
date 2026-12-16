@@ -15,6 +15,7 @@ import {
 } from 'react'
 import {
   AlertTriangle,
+  Bell,
   CalendarCheck2,
   CalendarPlus,
   Check,
@@ -53,6 +54,7 @@ import {
   forceMovieSchedule,
   loadEventDateOptions,
   removeDateOptionVote,
+  resendDateVoteNotice,
   updateCoordinationSettings,
   upsertDateOptionVote,
 } from '../services/coordinationService'
@@ -123,6 +125,7 @@ export default function CoordinationModal({
   const [deletingOptionId, setDeletingOptionId] = useState<string | null>(null)
   const [finalizing, setFinalizing] = useState(false)
   const [removingProposal, setRemovingProposal] = useState(false)
+  const [sendingNotice, setSendingNotice] = useState(false)
   const [forcingDate, setForcingDate] = useState(false)
 
   const initialClosingParts = event.voting_closes_at
@@ -199,7 +202,7 @@ export default function CoordinationModal({
     addingOption ||
     votingOptionId !== null ||
     deletingOptionId !== null ||
-    finalizing || removingProposal
+    finalizing || removingProposal || sendingNotice
 
   useEffect(() => {
     const handleKeyDown = (keyEvent: KeyboardEvent) => {
@@ -433,7 +436,7 @@ export default function CoordinationModal({
         }
       }
 
-      await addEventDateOption({
+      const { discordSent } = await addEventDateOption({
         eventId: currentEvent.id,
         startsAt: optionPreview.startIso,
         endsAt: optionPreview.endIso,
@@ -441,6 +444,7 @@ export default function CoordinationModal({
 
       await Promise.all([fetchOptions(currentEvent.id), onChanged()])
       setSuccessMessage(`Alternativa «${optionPreview.label}» agregada a la votación.`)
+      if (!discordSent) setErrorMessage('La fecha se guardó. Revisa el canal para confirmar el aviso de Discord.')
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -506,6 +510,25 @@ export default function CoordinationModal({
       )
     } finally {
       setDeletingOptionId(null)
+    }
+  }
+
+  async function handleResendNotice(option: EventDateOption) {
+    if (!isAdmin || isBusy || votingDeadlinePassed || Date.parse(option.starts_at) <= Date.now()) return
+    const when = formatSantiagoOptionRange(option.starts_at, option.ends_at)
+    const message = `¿Reenviar a @guild el aviso de «${currentEvent.title}» para ${when}?`
+    if (!window.confirm(message)) return
+
+    setSendingNotice(true)
+    setErrorMessage('')
+    setSuccessMessage('')
+    try {
+      await resendDateVoteNotice(option.id)
+      setSuccessMessage('Aviso reenviado a @guild en Discord.')
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo reenviar el aviso.')
+    } finally {
+      setSendingNotice(false)
     }
   }
 
@@ -612,6 +635,13 @@ export default function CoordinationModal({
           </div>
 
           <div className="agenda-coord-header-actions">
+            {isAdmin && selectedOption && Date.parse(selectedOption.starts_at) > nowMs && !votingDeadlinePassed && (
+              <button type="button" className="agenda-icon-button" disabled={isBusy}
+                onClick={() => void handleResendNotice(selectedOption)}
+                aria-label="Reenviar aviso a Discord" title="Reenviar aviso a @guild en Discord">
+                <Bell size={17} />
+              </button>
+            )}
             <button type="button" className="agenda-icon-button agenda-remove-proposal"
               disabled={isBusy} onClick={() => void handleRemoveProposal()}
               aria-label="Eliminar sugerencia" title="Eliminar sugerencia">

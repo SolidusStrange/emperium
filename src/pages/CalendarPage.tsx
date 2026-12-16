@@ -13,7 +13,7 @@ import {
   type FormEvent,
 } from 'react'
 import { Temporal } from 'temporal-polyfill'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import FullCalendar from '@fullcalendar/react'
 import classicTheme from '@fullcalendar/react/themes/classic'
 import spanishLocale from '@fullcalendar/react/locales/es'
@@ -326,11 +326,20 @@ function CalendarEventContent(arg: {
 // Componente de página: coordina estado de UI, consultas y acciones del usuario.
 export default function CalendarPage() {
   const { user, profile, loading: authLoading } = useAuth()
+  const { search } = useLocation()
+  const voteLink = new URLSearchParams(search)
+  const linkedOption = useRef(voteLink.get('votar'))
+  const linkedDate = voteLink.has('votar') ? voteLink.get('fecha') : null
   const [viewMode, setViewMode] = useState<ViewMode>('month')
   const [activityCategory, setActivityCategory] = useState<EventCategory | 'all'>('all')
   const [suggestionBoxOpen, setSuggestionBoxOpen] = useState(false)
   const [today, setToday] = useState(() => dateKey(new Date()))
-  const [referenceDate, setReferenceDate] = useState(() => santiagoDay(new Date()))
+  const [referenceDate, setReferenceDate] = useState(() => {
+    if (linkedDate && /^\d{4}-\d{2}-\d{2}$/.test(linkedDate)) {
+      try { return Temporal.PlainDate.from(linkedDate) } catch { /* Usa la fecha actual. */ }
+    }
+    return santiagoDay(new Date())
+  })
   const [miniMonth, setMiniMonth] = useState(referenceDate)
   const [selectedDate, setSelectedDate] = useState(referenceDate.toString())
   const selectedDayIsPast = selectedDate < today
@@ -401,7 +410,19 @@ export default function CalendarPage() {
 
     try {
       const result = await loadCalendarData(visibleRange.start, visibleRange.end)
-      if (request === loadRequest.current) setData(result)
+      if (request !== loadRequest.current) return
+      setData(result)
+      if (linkedOption.current) {
+        const option = result.votingDates.find((date) => date.id === linkedOption.current)
+        if (option) {
+          const start = new Date(option.starts_at)
+          linkedOption.current = null
+          setProposalTarget({
+            mode: 'vote', eventId: option.event_id, focusOptionId: option.id,
+            initialDate: dateKey(start), initialStartTime: localTime(start),
+          })
+        }
+      }
     } catch (error) {
       if (request === loadRequest.current) {
         setPageError(error instanceof Error ? error.message : 'No se pudo cargar el calendario.')
@@ -712,7 +733,7 @@ export default function CalendarPage() {
     return <main className="calendar-loading">Comprobando sesión...</main>
   }
 
-  if (!user || !profile) return <Navigate to="/login" replace />
+  if (!user || !profile) return <Navigate to={{ pathname: "/login", search: voteLink.has("votar") ? search : "" }} replace />
   if (profile.membership_status !== 'approved' || profile.must_change_password) {
     return <Navigate to="/" replace />
   }
@@ -1246,10 +1267,11 @@ export default function CalendarPage() {
             setProposalSuccessMessage(status === 'completed' ? 'Película registrada como vista.' : 'Actividad programada.')
             void refreshData()
           }}
-          onVote={(iso) => {
+          onVote={(iso, discordSent) => {
             setProposalTarget(null)
             selectMiniDate(santiagoDay(new Date(iso)))
-            setProposalSuccessMessage('Fecha abierta a votación.')
+            setProposalSuccessMessage(discordSent ? 'Fecha abierta a votación y anunciada en Discord.' : 'Fecha abierta a votación.')
+            if (!discordSent) setProposalError('La fecha se guardó. Revisa el canal para confirmar el aviso de Discord.')
             void refreshData()
           }}
         />
