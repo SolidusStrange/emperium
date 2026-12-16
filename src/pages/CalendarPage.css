@@ -163,16 +163,11 @@
   gap: 0;
 }
 
-/* Columna izquierda: mini calendario y filtros de miembros. */
+/* Columna izquierda: mini calendario. */
 .agenda-sidebar {
   padding: 18px 14px;
   border-right: 1px solid var(--agenda-border);
   background: var(--agenda-panel);
-}
-
-.mini-calendar {
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--agenda-border);
 }
 
 .mini-calendar__heading {
@@ -256,10 +251,6 @@
   font-weight: 750;
 }
 
-.agenda-members {
-  padding-top: 18px;
-}
-
 .agenda-section-heading {
   display: flex;
   align-items: center;
@@ -272,7 +263,6 @@
   color: var(--agenda-accent-soft);
 }
 
-.agenda-muted,
 .agenda-empty-small {
   margin: 7px 0 10px;
   color: var(--agenda-muted);
@@ -308,26 +298,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/* Tamaños de avatar usados en filtros y coincidencias. */
-.agenda-sidebar-note {
-  margin-top: 22px;
-  padding-top: 13px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-top: 1px solid var(--agenda-border);
-  color: var(--agenda-muted);
-  font-size: 10px;
-}
-
-.agenda-legend-dot {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
-  border-radius: 50%;
-  background: var(--agenda-selection);
 }
 
 /* Zona central que contiene el calendario FullCalendar. */
@@ -2066,12 +2036,7 @@
 .agenda-pending-card__cover--meal { background: var(--agenda-warning-bg); color: var(--agenda-warning); }
 .agenda-pending-card__cover--other { background: var(--agenda-success-bg); color: var(--agenda-success); }
 
-.agenda-side-nav {
-  display: grid;
-  gap: var(--space-xs);
-  padding-bottom: var(--space-lg);
-}
-.agenda-side-nav a, .agenda-mobile-nav a, .agenda-mobile-nav button {
+.agenda-mobile-nav a, .agenda-mobile-nav button {
   min-height: var(--control-height);
   display: inline-flex;
   align-items: center;
@@ -2084,11 +2049,11 @@
   font-size: .84rem;
   cursor: pointer;
 }
-.agenda-side-nav a:hover, .agenda-mobile-nav a:hover, .agenda-mobile-nav button:hover {
+.agenda-mobile-nav a:hover, .agenda-mobile-nav button:hover {
   background: var(--agenda-hover);
   color: var(--agenda-text);
 }
-.agenda-side-nav a[aria-current], .agenda-mobile-nav button[aria-expanded="true"] {
+.agenda-mobile-nav button[aria-expanded="true"] {
   background: var(--agenda-selection);
   color: var(--agenda-text);
 }

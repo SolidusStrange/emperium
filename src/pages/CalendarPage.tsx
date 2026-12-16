@@ -29,7 +29,6 @@ import {
   Clock3,
   Layers3,
   Mailbox,
-  Settings2,
   UserRound,
   Plus,
   RefreshCw,
@@ -335,7 +334,7 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState(referenceDate.toString())
   const selectedDayIsPast = selectedDate < today
   const [showAvailability, setShowAvailability] = useState(false)
-  const [showMembers, setShowMembers] = useState(false)
+  const [showMiniCalendar, setShowMiniCalendar] = useState(false)
   const [data, setData] = useState<CalendarData>({
     members: [],
     availability: [],
@@ -539,7 +538,7 @@ export default function CalendarPage() {
     }).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   }, [data.availability, selectedDate, selectedDayIsPast])
 
-  // Las coincidencias respetan los filtros activos de la barra lateral.
+  // Las coincidencias respetan los filtros del panel de disponibilidad.
   const selectedDayVisibleSlots = useMemo(
     () => selectedDaySlots.filter(
       slot => !hiddenMemberIds.includes(slot.user_id)
@@ -836,55 +835,22 @@ export default function CalendarPage() {
       </header>
 
       <nav className="agenda-mobile-nav" aria-label="Secciones del calendario">
-        <button type="button" aria-expanded={showMembers} aria-controls="calendar-sidebar"
-          onClick={() => { setShowMembers(!showMembers); setShowAvailability(false) }}><Users size={16} /> Grupo</button>
+        <button type="button" aria-expanded={showMiniCalendar} aria-controls="calendar-mini-panel"
+          onClick={() => { setShowMiniCalendar(!showMiniCalendar); setShowAvailability(false) }}><CalendarDays size={16} /> Calendario</button>
         <a href="#calendar-activities"><Layers3 size={16} /> Actividades</a>
         <button type="button" aria-expanded={showAvailability} aria-controls="calendar-availability"
-          onClick={() => { setShowAvailability(!showAvailability); setShowMembers(false) }}><Clock3 size={16} /> Disponibilidad</button>
+          onClick={() => { setShowAvailability(!showAvailability); setShowMiniCalendar(false) }}><Clock3 size={16} /> Disponibilidad</button>
         <Link to="/" aria-label="Mi perfil"><UserRound size={16} /></Link>
       </nav>
 
       <div className="agenda-body">
-        <aside className={"agenda-sidebar" + (showMembers ? " is-open" : "")} id="calendar-sidebar">
-          <nav className="agenda-side-nav" aria-label="Navegación principal">
-            <a href="#calendar-main" aria-current="page"><CalendarDays size={16} /> Calendario</a>
-            <a href="#calendar-activities"><Layers3 size={16} /> Actividades</a>
-            <a href="#calendar-availability"><Clock3 size={16} /> Disponibilidad</a>
-            {profile.role === 'admin' && <Link to="/admin"><Settings2 size={16} /> Administración</Link>}
-          </nav>
+        <aside className={"agenda-sidebar" + (showMiniCalendar ? " is-open" : "")} id="calendar-mini-panel" aria-label="Mini calendario">
           <MiniCalendar
             monthDate={miniMonth}
             selectedDate={selectedDate}
-            onSelectDate={(date) => { selectMiniDate(date); setShowMembers(false) }}
+            onSelectDate={(date) => { selectMiniDate(date); setShowMiniCalendar(false) }}
             onChangeMonth={(direction) => setMiniMonth((current) => current.add({ months: direction }))}
           />
-
-          <section className="agenda-members">
-            <div className="agenda-section-heading">
-              <Users size={16} />
-              <strong>Miembros</strong>
-            </div>
-            <p className="agenda-muted">Filtrar disponibilidad</p>
-            {data.members.map((member) => {
-              const isVisible = !hiddenMemberIds.includes(member.id)
-              return (
-                <button
-                  type="button"
-                  key={member.id}
-                  className={`agenda-member-filter${isVisible ? '' : ' is-hidden'}`}
-                  onClick={() => toggleMember(member.id)}
-                  aria-pressed={isVisible}
-                >
-                  <MemberIdentity member={member} bar />
-                </button>
-              )
-            })}
-            {data.members.length === 0 && <p className="agenda-empty-small">No hay miembros activos.</p>}
-          </section>
-
-          <div className="agenda-sidebar-note">
-            <span className="agenda-legend-dot" /> Disponibilidad compartida
-          </div>
         </aside>
 
         <section className="agenda-calendar-area" id="calendar-main">
@@ -1136,6 +1102,28 @@ export default function CalendarPage() {
               </details>
             </>
           )}
+          <details className="agenda-my-slots agenda-availability-toggle">
+            <summary className="agenda-section-heading">
+              <Users size={15} />
+              <strong>Filtrar por miembro</strong>
+              <ChevronDown className="agenda-availability-toggle__chevron" size={15} />
+            </summary>
+            {data.members.map((member) => {
+              const isVisible = !hiddenMemberIds.includes(member.id)
+              return (
+                <button
+                  type="button"
+                  key={member.id}
+                  className={`agenda-member-filter${isVisible ? '' : ' is-hidden'}`}
+                  onClick={() => toggleMember(member.id)}
+                  aria-pressed={isVisible}
+                >
+                  <MemberIdentity member={member} bar />
+                </button>
+              )
+            })}
+            {data.members.length === 0 && <p className="agenda-empty-small">No hay miembros activos.</p>}
+          </details>
         </aside>
       </div>
 
