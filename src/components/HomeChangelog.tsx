@@ -1,0 +1,43 @@
+const changes = [
+  { number: 20, date: '2026-12-16', summary: 'Agrega el changelog a Inicio.' },
+  { number: 19, date: '2026-12-16', summary: 'Centra portadas y corrige texto de Steam.' },
+  { number: 18, date: '2026-12-16', summary: 'Edita recomendaciones y suma Manga, notas y reseñas.' },
+  { number: 17, date: '2026-12-16', summary: 'Agrega recomendaciones con votos.' },
+  { number: 16, date: '2026-12-16', summary: 'Devuelve los miembros al minicalendario.' },
+  { number: 15, date: '2026-12-15', summary: 'Simplifica la barra lateral del calendario.' },
+  { number: 14, date: '2026-12-15', summary: 'Alinea fechas y muestra quién las publicó.' },
+  { number: 13, date: '2026-12-15', summary: 'Permite borrar postulaciones y sus votos.' },
+  { number: 12, date: '2026-12-15', summary: 'Permite editar votaciones entre miembros.' },
+  { number: 11, date: '2026-12-15', summary: 'Agrega votaciones temporales.' },
+  { number: 10, date: '2026-12-13', summary: 'Avisa al proponer actividades duplicadas.' },
+  { number: 9, date: '2026-12-13', summary: 'Agrega temporadas y búsqueda de series y anime.' },
+  { number: 8, date: '2026-12-12', summary: 'Agrega series, anime, capítulos y filtros.' },
+  { number: 7, date: '2026-12-12', summary: 'Agrega el Buzón, notas decimales y comentarios.' },
+  { number: 6, date: '2026-12-12', summary: 'Agrega votación sin quórum, historial y notas.' },
+  { number: 5, date: '2026-12-12', summary: 'Comparte la bandeja y la programación.' },
+  { number: 4, date: '2026-12-12', summary: 'Automatiza la publicación desde main.' },
+  { number: 3, date: '2026-12-12', summary: 'Ajusta los ejemplos de los formularios.' },
+  { number: 2, date: '2026-12-12', summary: 'Aclara los errores del catálogo y ajusta el acceso.' },
+  { number: 1, date: '2026-12-12', summary: 'Primera versión de Emperium.' },
+] as const
+
+const formatDate = new Intl.DateTimeFormat('es-CL', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+})
+
+export default function HomeChangelog() {
+  return (
+    <aside className="home-changelog" aria-labelledby="home-changelog-title">
+      <h2 id="home-changelog-title">Changelog</h2>
+      <ol reversed className="home-changelog__list" aria-labelledby="home-changelog-title" tabIndex={0}>
+        {changes.map(({ number, date, summary }) => (
+          <li key={number}>
+            <span className="home-changelog__number">{number}.</span>
+            <time dateTime={date}>{formatDate.format(new Date(date))}</time>
+            <span>{summary}</span>
+          </li>
+        ))}
+      </ol>
+    </aside>
+  )
+}

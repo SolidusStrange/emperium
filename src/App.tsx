@@ -11,6 +11,7 @@ import PollsPage, { PollsLink } from './pages/PollsPage'
 import { AppCredits } from './components/AppCredits'
 import Brand from './components/Brand'
 import AvatarSettings from './components/AvatarSettings'
+import HomeChangelog from './components/HomeChangelog'
 import './App.css'
 
 // Pantalla común mientras Supabase verifica la sesión y recupera el perfil.
@@ -123,7 +124,7 @@ function HomePage() {
   }
 
   return (
-    <main className="status-container">
+    <main className="status-container home-dashboard">
       <section className="status-card dashboard-card">
         <div className="brand">
           <Brand />
@@ -157,6 +158,7 @@ function HomePage() {
 
         <AppCredits />
       </section>
+      <HomeChangelog />
     </main>
   )
 }
