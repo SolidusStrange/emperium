@@ -75,17 +75,33 @@
 }
 .recommendation-card__cover.is-game {
   display: flex;
-  align-items: center;
   flex-direction: column;
-  justify-content: flex-start;
   background: var(--agenda-panel);
 }
-.recommendation-card__cover.is-game img { display: block; width: 100%; height: auto; }
-.recommendation-card__cover.is-game > svg { margin: var(--space-md) 0; }
+.recommendation-card__game-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(15px) brightness(.48);
+  transform: scale(1.18);
+}
+.recommendation-card__artwork { display: grid; place-items: center; }
+.recommendation-card__cover.is-game .recommendation-card__artwork {
+  position: relative;
+  flex: 1;
+}
+.recommendation-card__cover.is-game .recommendation-card__artwork img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .recommendation-card__steam {
+  position: relative;
   display: grid;
   align-content: center;
-  flex: 1;
+  background: color-mix(in srgb, var(--agenda-panel) 78%, transparent);
   width: 100%;
   gap: 4px;
   padding: var(--space-sm);

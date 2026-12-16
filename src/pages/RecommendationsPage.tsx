@@ -6,6 +6,7 @@ import Brand from '../components/Brand'
 import CategoryIcon from '../components/CategoryIcon'
 import { MemberAvatar } from '../components/MemberIdentity'
 import RecommendationForm from '../components/RecommendationForm'
+import { decodeHtmlEntities } from '../lib/decodeHtmlEntities'
 import { loadSteamReviews } from '../services/catalogService'
 import { categoryLabel, getSafeExternalHref } from '../lib/eventHelpers'
 import {
@@ -45,9 +46,10 @@ function RecommendationCard({ item, userId, members, onVote, onEdit }: {
   const author = (item.created_by && members.get(item.created_by)) || unknownMember
   const authorLabel = 'Recomendó ' + author.display_name
   const link = getSafeExternalHref(item.external_url)
-  const provider = item.category === 'game' ? 'steam' : item.category === 'manga' ? 'mal' : 'tmdb'
+  const isGame = item.category === 'game'
+  const provider = isGame ? 'steam' : item.category === 'manga' ? 'mal' : 'tmdb'
   const coverUrl = brokenImage !== item.cover_url && isCatalogImage(provider, item.cover_url) ? item.cover_url : null
-  const appId = item.category === 'game' ? (
+  const appId = isGame ? (
     link?.match(/^https?:\/\/store\.steampowered\.com\/app\/(\d+)(?:[/?#]|$)/i)?.[1] ??
     (coverUrl ?? item.cover_url)?.match(/\/apps\/(\d+)\//)?.[1]
   ) : undefined
@@ -79,9 +81,13 @@ function RecommendationCard({ item, userId, members, onVote, onEdit }: {
 
   return (
     <article className="recommendation-card">
-      <div className={`recommendation-card__cover${item.category === 'game' ? ' is-game' : ''}`}>
-        {coverUrl ? <img src={coverUrl} alt="" loading="lazy" onError={() => setBrokenImage(coverUrl)} />
-          : <CategoryIcon category={item.category === 'manga' ? 'anime' : item.category} size={27} />}
+      <div className={`recommendation-card__cover${isGame ? ' is-game' : ''}`}>
+        {isGame && coverUrl && <img className="recommendation-card__game-backdrop" src={coverUrl} alt=""
+          loading="lazy" />}
+        <div className="recommendation-card__artwork">
+          {coverUrl ? <img src={coverUrl} alt="" loading="lazy" onError={() => setBrokenImage(coverUrl)} />
+            : <CategoryIcon category={item.category === 'manga' ? 'anime' : item.category} size={27} />}
+        </div>
         {reviews && <div className="recommendation-card__steam">
           <small>Steam</small>
           <strong>{steamScoreLabels[reviews.score] || reviews.label}</strong>
@@ -93,7 +99,7 @@ function RecommendationCard({ item, userId, members, onVote, onEdit }: {
         <div>
           <small className="recommendation-card__category">{item.category === 'manga' ? 'Manga' : categoryLabel(item.category)}</small>
           <h2>{item.title}</h2>
-          <p>{item.description}</p>
+          <p>{isGame ? decodeHtmlEntities(item.description) : item.description}</p>
         </div>
         <div className="recommendation-card__reason">
           <h3>Por qué se recomienda</h3>

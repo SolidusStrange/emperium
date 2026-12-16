@@ -7,6 +7,7 @@ import {
   createRecommendation, deleteRecommendation, updateRecommendation,
   type Recommendation, type RecommendationCategory,
 } from '../services/recommendationService'
+import { decodeHtmlEntities } from '../lib/decodeHtmlEntities'
 import { parseRating } from '../services/ratingService'
 import CatalogPicker from './CatalogPicker'
 
@@ -20,7 +21,9 @@ export default function RecommendationForm({ item, onClose, onSaved, onDeleted }
   const id = useId()
   const [category, setCategory] = useState<RecommendationCategory>(item?.category ?? 'movie')
   const [title, setTitle] = useState(item?.title ?? '')
-  const [description, setDescription] = useState(item?.description ?? '')
+  const [description, setDescription] = useState(() =>
+    item?.category === 'game' ? decodeHtmlEntities(item.description) : item?.description ?? '',
+  )
   const [reason, setReason] = useState(item?.reason ?? '')
   const [rating, setRating] = useState(item?.author_rating?.toLocaleString('es-CL') ?? '')
   const [url, setUrl] = useState(item?.external_url ?? '')
