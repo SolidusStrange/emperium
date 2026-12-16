@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, Plus, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { isCatalogImage } from '../../supabase/functions/_shared/catalog-types'
+import { ArrowLeft, ExternalLink, Pencil, Plus, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { isCatalogImage, type SteamReviewSummary } from '../../supabase/functions/_shared/catalog-types'
 import Brand from '../components/Brand'
 import CategoryIcon from '../components/CategoryIcon'
 import { MemberAvatar } from '../components/MemberIdentity'
 import RecommendationForm from '../components/RecommendationForm'
+import { loadSteamReviews } from '../services/catalogService'
 import { categoryLabel, getSafeExternalHref } from '../lib/eventHelpers'
 import {
   loadRecommendationMembers,
@@ -22,20 +23,44 @@ const voteIcons = { like: ThumbsUp, dislike: ThumbsDown }
 const voteOptions = ['like', 'dislike'] as const
 const unknownMember = { display_name: 'Miembro', avatar_url: null, color: null }
 
-function RecommendationCard({ item, userId, members, onVote }: {
+const steamScoreLabels = [
+  '', 'Extremadamente negativas', 'Muy negativas', 'Negativas', 'Mayormente negativas',
+  'Variadas', 'Mayormente positivas', 'Positivas', 'Muy positivas', 'Extremadamente positivas',
+]
+const reviewNumber = new Intl.NumberFormat('es-CL')
+const ratingNumber = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 })
+
+function RecommendationCard({ item, userId, members, onVote, onEdit }: {
   item: Recommendation
   userId: string
   members: ReadonlyMap<string, ProposalAuthor>
   onVote: (id: string, vote: RecommendationVote | null) => void
+  onEdit: () => void
 }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [brokenImage, setBrokenImage] = useState(false)
+  const [brokenImage, setBrokenImage] = useState<string>()
+  const [steam, setSteam] = useState<{ appId: string; reviews: SteamReviewSummary | null }>()
   const myVote = item.recommendation_votes.find((vote) => vote.user_id === userId)?.vote
   const author = (item.created_by && members.get(item.created_by)) || unknownMember
   const authorLabel = 'Recomendó ' + author.display_name
   const link = getSafeExternalHref(item.external_url)
-  const coverUrl = !brokenImage && isCatalogImage(item.category === 'game' ? 'steam' : 'tmdb', item.cover_url) ? item.cover_url : null
+  const provider = item.category === 'game' ? 'steam' : item.category === 'manga' ? 'mal' : 'tmdb'
+  const coverUrl = brokenImage !== item.cover_url && isCatalogImage(provider, item.cover_url) ? item.cover_url : null
+  const appId = item.category === 'game' ? (
+    link?.match(/^https?:\/\/store\.steampowered\.com\/app\/(\d+)(?:[/?#]|$)/i)?.[1] ??
+    (coverUrl ?? item.cover_url)?.match(/\/apps\/(\d+)\//)?.[1]
+  ) : undefined
+  const reviews = steam?.appId === appId ? steam?.reviews : null
+
+  useEffect(() => {
+    if (!appId) return
+    let active = true
+    void loadSteamReviews(appId).then(({ reviews }) => {
+      if (active) setSteam({ appId, reviews })
+    }).catch(() => {})
+    return () => { active = false }
+  }, [appId])
 
   async function castVote(vote: RecommendationVote) {
     if (saving) return
@@ -54,13 +79,19 @@ function RecommendationCard({ item, userId, members, onVote }: {
 
   return (
     <article className="recommendation-card">
-      <div className="recommendation-card__cover">
-        {coverUrl ? <img src={coverUrl} alt="" loading="lazy" onError={() => setBrokenImage(true)} />
-          : <CategoryIcon category={item.category} size={27} />}
+      <div className={`recommendation-card__cover${item.category === 'game' ? ' is-game' : ''}`}>
+        {coverUrl ? <img src={coverUrl} alt="" loading="lazy" onError={() => setBrokenImage(coverUrl)} />
+          : <CategoryIcon category={item.category === 'manga' ? 'anime' : item.category} size={27} />}
+        {reviews && <div className="recommendation-card__steam">
+          <small>Steam</small>
+          <strong>{steamScoreLabels[reviews.score] || reviews.label}</strong>
+          <small>{reviewNumber.format(reviews.total)} reseñas</small>
+          <small>{Math.round(reviews.positive / reviews.total * 100)} % positivas</small>
+        </div>}
       </div>
       <div className="recommendation-card__body">
         <div>
-          <small className="recommendation-card__category">{categoryLabel(item.category)}</small>
+          <small className="recommendation-card__category">{item.category === 'manga' ? 'Manga' : categoryLabel(item.category)}</small>
           <h2>{item.title}</h2>
           <p>{item.description}</p>
         </div>
@@ -70,6 +101,8 @@ function RecommendationCard({ item, userId, members, onVote }: {
         </div>
         {error && <p role="alert" className="agenda-inline-message agenda-inline-message--error">{error}</p>}
         <footer className="recommendation-card__footer">
+          {item.created_by === userId && <button type="button" onClick={onEdit} disabled={saving}
+            className="agenda-icon-button" aria-label="Editar recomendación" title="Editar recomendación"><Pencil size={16} /></button>}
           {link && <a href={link} target="_blank" rel="noopener noreferrer" className="agenda-icon-button"
             aria-label="Abrir enlace de referencia" title="Abrir enlace de referencia"><ExternalLink size={16} /></a>}
           {voteOptions.map((option) => {
@@ -82,9 +115,14 @@ function RecommendationCard({ item, userId, members, onVote }: {
               </button>
             )
           })}
-          <span className="recommendation-card__author" role="img" aria-label={authorLabel} title={authorLabel}>
-            <MemberAvatar member={author} />
-          </span>
+          <div className="recommendation-card__author">
+            {item.author_rating != null && (
+              <strong className="recommendation-card__rating" aria-label={`Valoración de quien recomienda: ${ratingNumber.format(item.author_rating)} de 10`}>
+                {ratingNumber.format(item.author_rating)}/10
+              </strong>
+            )}
+            <span role="img" aria-label={authorLabel} title={authorLabel}><MemberAvatar member={author} /></span>
+          </div>
         </footer>
       </div>
       {item.recommendation_votes.length > 0 && (
@@ -109,7 +147,7 @@ function RecommendationCard({ item, userId, members, onVote }: {
 export default function RecommendationsPage({ userId }: { userId: string }) {
   const [items, setItems] = useState<Recommendation[]>([])
   const [members, setMembers] = useState<ReadonlyMap<string, ProposalAuthor>>(new Map())
-  const [creating, setCreating] = useState(false)
+  const [editor, setEditor] = useState<Recommendation | 'new' | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -148,7 +186,7 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
         <div className="recommendations-page__heading">
           <h1 id="recommendations-title">Recomendaciones</h1>
           <button type="button" className="agenda-primary-button recommendations-page__add"
-            disabled={loading || Boolean(error)} onClick={() => setCreating(true)}><Plus size={17} /> Añadir recomendación</button>
+            disabled={loading || Boolean(error)} onClick={() => setEditor('new')}><Plus size={17} /> Añadir recomendación</button>
         </div>
         {loading && <p role="status">Cargando recomendaciones…</p>}
         {error && (
@@ -163,13 +201,17 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
         )}
         {!loading && !error && items.length === 0 && <p className="recommendations-page__empty">Aún no hay recomendaciones.</p>}
         <div className="recommendations-grid">
-          {items.map((item) => <RecommendationCard key={item.id} item={item} userId={userId} members={members} onVote={updateVote} />)}
+          {items.map((item) => <RecommendationCard key={item.id} item={item} userId={userId} members={members} onVote={updateVote} onEdit={() => setEditor(item)} />)}
         </div>
       </section>
-      {creating && <RecommendationForm onClose={() => setCreating(false)} onCreated={(item) => {
-        setItems((current) => [item, ...current])
-        setCreating(false)
-      }} />}
+      {editor && <RecommendationForm item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)}
+        onSaved={(item) => {
+          setItems((current) => editor === 'new' ? [item, ...current] : current.map((row) => row.id === item.id ? item : row))
+          setEditor(null)
+        }} onDeleted={(id) => {
+          setItems((current) => current.filter((item) => item.id !== id))
+          setEditor(null)
+        }} />}
     </main>
   )
 }

@@ -2,13 +2,16 @@ import { supabase } from '../lib/supabase'
 import type { EventCategory, ProposalAuthor } from '../types/calendar'
 import { resolveMemberAvatars } from './memberService'
 
+export type RecommendationCategory = EventCategory | 'manga'
+
 export type RecommendationVote = 'like' | 'dislike'
 
 export interface RecommendationInput {
-  category: EventCategory
+  category: RecommendationCategory
   title: string
   description: string
   reason: string
+  author_rating: number | null
   external_url: string | null
   cover_url: string | null
 }
@@ -20,7 +23,7 @@ export interface Recommendation extends RecommendationInput {
   recommendation_votes: Vote[]
 }
 
-const recommendationFields = 'id, created_by, category, title, description, reason, external_url, cover_url, recommendation_votes(user_id, vote)'
+const recommendationFields = 'id, created_by, category, title, description, reason, author_rating, external_url, cover_url, recommendation_votes(user_id, vote)'
 
 export async function loadRecommendations(): Promise<Recommendation[]> {
   const recommendations: Recommendation[] = []
@@ -47,6 +50,18 @@ export async function createRecommendation(input: RecommendationInput): Promise<
     .select(recommendationFields).single()
   if (error) throw new Error('No se pudo publicar la recomendación.')
   return data as Recommendation
+}
+
+export async function updateRecommendation(id: string, input: RecommendationInput): Promise<Recommendation> {
+  const { data, error } = await supabase.from('recommendations').update(input).eq('id', id)
+    .select(recommendationFields).maybeSingle()
+  if (error || !data) throw new Error('No se pudo actualizar la recomendación.')
+  return data as Recommendation
+}
+
+export async function deleteRecommendation(id: string) {
+  const { data, error } = await supabase.from('recommendations').delete().eq('id', id).select('id').maybeSingle()
+  if (error || !data) throw new Error('No se pudo eliminar la recomendación.')
 }
 
 export async function setRecommendationVote(id: string, userId: string, vote: RecommendationVote | null) {

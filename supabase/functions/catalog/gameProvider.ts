@@ -1,5 +1,5 @@
 import { RequestError } from '../_shared/member.ts'
-import { isCatalogImage, type CatalogItem } from '../_shared/catalog-types.ts'
+import { isCatalogImage, type CatalogItem, type SteamReviewSummary } from '../_shared/catalog-types.ts'
 import { providerJson } from './provider-http.ts'
 
 interface GameDetails {
@@ -23,6 +23,19 @@ function steamUrl(path: string, params: Record<string, string>) {
 function image(url: string | undefined) {
   const withoutQuery = url?.split('?')[0]
   return isCatalogImage('steam', withoutQuery) ? withoutQuery : undefined
+}
+
+export async function steamReviews(id: string): Promise<SteamReviewSummary | null> {
+  const url = new URL(`https://store.steampowered.com/appreviews/${id}`)
+  url.search = new URLSearchParams({ json: '1', filter: 'all', language: 'all', num_per_page: '1' }).toString()
+  const result = await providerJson<{ query_summary?: {
+    review_score: number; review_score_desc: string; total_positive: number; total_reviews: number
+  } }>(url)
+  const summary = result.query_summary
+  return summary && summary.total_reviews > 0 ? {
+    score: summary.review_score, label: summary.review_score_desc,
+    positive: summary.total_positive, total: summary.total_reviews,
+  } : null
 }
 
 export const gameProvider = {

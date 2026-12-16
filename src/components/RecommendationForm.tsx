@@ -3,30 +3,38 @@ import { ExternalLink, X } from 'lucide-react'
 import type { CatalogItem } from '../../supabase/functions/_shared/catalog-types'
 import { isCatalogImage } from '../../supabase/functions/_shared/catalog-types'
 import { EVENT_CATEGORY_OPTIONS, getSafeExternalHref, hasEpisodes, validateExternalUrl } from '../lib/eventHelpers'
-import { createRecommendation, type Recommendation } from '../services/recommendationService'
-import type { EventCategory } from '../types/calendar'
+import {
+  createRecommendation, deleteRecommendation, updateRecommendation,
+  type Recommendation, type RecommendationCategory,
+} from '../services/recommendationService'
+import { parseRating } from '../services/ratingService'
 import CatalogPicker from './CatalogPicker'
 
-export default function RecommendationForm({ onClose, onCreated }: {
+export default function RecommendationForm({ item, onClose, onSaved, onDeleted }: {
   onClose: () => void
-  onCreated: (item: Recommendation) => void
+  item?: Recommendation
+  onSaved: (item: Recommendation) => void
+  onDeleted: (id: string) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
-  const [category, setCategory] = useState<EventCategory>('movie')
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [reason, setReason] = useState('')
-  const [url, setUrl] = useState('')
+  const [category, setCategory] = useState<RecommendationCategory>(item?.category ?? 'movie')
+  const [title, setTitle] = useState(item?.title ?? '')
+  const [description, setDescription] = useState(item?.description ?? '')
+  const [reason, setReason] = useState(item?.reason ?? '')
+  const [rating, setRating] = useState(item?.author_rating?.toLocaleString('es-CL') ?? '')
+  const [url, setUrl] = useState(item?.external_url ?? '')
   const [catalog, setCatalog] = useState<CatalogItem | null>(null)
+  const [originalCover, setOriginalCover] = useState(item?.cover_url ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const kind = category === 'movie' || category === 'game' || hasEpisodes(category) ? category : null
+  const kind = category === 'movie' || category === 'game' || category === 'manga' || hasEpisodes(category) ? category : null
 
   useEffect(() => { dialog.current?.showModal() }, [])
 
   function selectItem(item: CatalogItem) {
     setCatalog(item)
+    setOriginalCover(null)
     setTitle(item.title.slice(0, 150))
     if (item.description) setDescription(item.description.slice(0, 1000))
     setUrl(getSafeExternalHref(item.externalUrl) ?? '')
@@ -48,13 +56,28 @@ export default function RecommendationForm({ onClose, onCreated }: {
 
     setSaving(true)
     try {
-      onCreated(await createRecommendation({
+      const input = {
         category, title: title.trim(), description: description.trim(), reason: reason.trim(),
+        author_rating: rating.trim() ? parseRating(rating) : null,
         external_url: link.normalized,
-        cover_url: catalog && isCatalogImage(catalog.provider, catalog.imageUrl) ? catalog.imageUrl : null,
-      }))
+        cover_url: catalog && isCatalogImage(catalog.provider, catalog.imageUrl) ? catalog.imageUrl : originalCover,
+      }
+      onSaved(item ? await updateRecommendation(item.id, input) : await createRecommendation(input))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'No se pudo publicar la recomendación.')
+      setSaving(false)
+    }
+  }
+
+  async function remove() {
+    if (!item || saving || !window.confirm('¿Borrar esta recomendación y todos sus votos?')) return
+    setError('')
+    setSaving(true)
+    try {
+      await deleteRecommendation(item.id)
+      onDeleted(item.id)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'No se pudo eliminar la recomendación.')
       setSaving(false)
     }
   }
@@ -63,7 +86,7 @@ export default function RecommendationForm({ onClose, onCreated }: {
     <dialog ref={dialog} className="agenda-modal agenda-quick-schedule" aria-labelledby={id}
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose() }}>
       <header className="agenda-modal__header">
-        <h2 id={id}>Añadir recomendación</h2>
+        <h2 id={id}>{item ? 'Editar recomendación' : 'Añadir recomendación'}</h2>
         <button type="button" className="agenda-icon-button" onClick={onClose} disabled={saving} aria-label="Cerrar">
           <X size={19} />
         </button>
@@ -72,10 +95,15 @@ export default function RecommendationForm({ onClose, onCreated }: {
         <label className="agenda-modal__field">
           Categoría
           <select value={category} disabled={saving} onChange={(event) => {
-            setCategory(event.target.value as EventCategory)
+            setCategory(event.target.value as RecommendationCategory)
+            setOriginalCover(null)
             setCatalog(null)
           }}>
-            {EVENT_CATEGORY_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            {EVENT_CATEGORY_OPTIONS.filter(({ value }) => value !== 'other' || item?.category === 'other')
+              .flatMap(({ value, label }) => {
+                const option = <option key={value} value={value}>{label}</option>
+                return value === 'anime' ? [option, <option key="manga" value="manga">Manga</option>] : [option]
+              })}
           </select>
         </label>
         {kind && <CatalogPicker key={kind} kind={kind} disabled={saving} selection={catalog}
@@ -96,15 +124,22 @@ export default function RecommendationForm({ onClose, onCreated }: {
             onChange={(event) => setReason(event.target.value)} />
         </label>
         <label className="agenda-modal__field">
+          Tu valoración del 1 al 10 (opcional)
+          <input type="text" inputMode="decimal" placeholder="Ej. 9,5" disabled={saving}
+            value={rating} onChange={(event) => setRating(event.target.value)} />
+        </label>
+        <label className="agenda-modal__field">
           <span><ExternalLink size={13} /> Enlace de referencia (opcional)</span>
           <input type="url" maxLength={500} disabled={saving} value={url}
             onChange={(event) => setUrl(event.target.value)} />
         </label>
         {error && <p role="alert" className="agenda-inline-message agenda-inline-message--error">{error}</p>}
-        <footer className="agenda-modal__actions">
+        <footer className="agenda-modal__actions recommendation-form__actions">
+          {item && <button type="button" className="agenda-secondary-button recommendation-vote is-dislike"
+            onClick={() => void remove()} disabled={saving}>Borrar recomendación</button>}
           <button type="button" className="agenda-secondary-button" onClick={onClose} disabled={saving}>Cancelar</button>
           <button type="submit" className="agenda-primary-button" disabled={saving}>
-            {saving ? 'Publicando…' : 'Publicar recomendación'}
+            {saving ? 'Guardando…' : item ? 'Guardar cambios' : 'Publicar recomendación'}
           </button>
         </footer>
       </form>

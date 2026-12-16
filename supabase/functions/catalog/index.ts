@@ -1,6 +1,7 @@
 import { memberEndpoint, RequestError } from '../_shared/member.ts'
-import type { CatalogItem } from '../_shared/catalog-types.ts'
-import { gameProvider } from './gameProvider.ts'
+import type { CatalogItem, SteamReviewSummary } from '../_shared/catalog-types.ts'
+import { gameProvider, steamReviews } from './gameProvider.ts'
+import { mangaProvider } from './mangaProvider.ts'
 import { movieProvider } from './movieProvider.ts'
 
 import { createTvProvider } from './tvProvider.ts'
@@ -10,22 +11,23 @@ const providers = {
   series: createTvProvider(false),
   anime: createTvProvider(true),
   game: gameProvider,
+  manga: mangaProvider,
 }
-const cache = new Map<string, { result: CatalogItem | CatalogItem[]; expires: number }>()
+const cache = new Map<string, { result: CatalogItem | CatalogItem[] | { reviews: SteamReviewSummary | null }; expires: number }>()
 
 Deno.serve(memberEndpoint(async (body) => {
   const { provider, kind, action, value } = body
-  if ((provider !== 'tmdb' && provider !== 'steam') || typeof value !== 'string') {
+  if ((provider !== 'tmdb' && provider !== 'steam' && provider !== 'mal') || typeof value !== 'string') {
     throw new RequestError('Solicitud de catálogo no válida.', 400)
   }
   if (kind !== undefined && (provider === 'tmdb'
     ? kind !== 'movie' && kind !== 'series' && kind !== 'anime'
-    : kind !== 'game')) {
+    : provider === 'steam' ? kind !== 'game' : kind !== 'manga')) {
     throw new RequestError('Categoría de catálogo no válida.', 400)
   }
-  const catalog = provider === 'steam' ? 'game' : kind === 'series' || kind === 'anime' ? kind : 'movie'
+  const catalog = provider === 'steam' ? 'game' : provider === 'mal' ? 'manga' : kind === 'series' || kind === 'anime' ? kind : 'movie'
   const term = value.trim()
-  if (action === 'search' ? term.length < 2 || term.length > 100 : action !== 'details' || !/^\d{1,12}$/.test(term)) {
+  if (action === 'search' ? term.length < 2 || term.length > 100 : (action !== 'details' && !(action === 'reviews' && catalog === 'game')) || !/^\d{1,12}$/.test(term)) {
     throw new RequestError('Consulta de catálogo no válida.', 400)
   }
 
@@ -34,7 +36,8 @@ Deno.serve(memberEndpoint(async (body) => {
   if (existing && existing.expires > Date.now()) return existing.result
 
   const adapter = providers[catalog]
-  const result = action === 'search' ? await adapter.search(term) : await adapter.details(term)
+  const result = action === 'reviews' ? { reviews: await steamReviews(term) }
+    : action === 'search' ? await adapter.search(term) : await adapter.details(term)
   if (cache.size >= 128 && !cache.has(key)) {
     const oldest = cache.keys().next().value
     if (oldest) cache.delete(oldest)

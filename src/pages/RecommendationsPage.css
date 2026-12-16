@@ -55,18 +55,47 @@
   background: var(--agenda-panel-alt);
 }
 .recommendation-card__cover {
+  position: relative;
   display: grid;
-  align-content: center;
-  justify-items: center;
-  align-self: start;
-  flex: 0 0 clamp(53px, 8vw, 98px);
-  aspect-ratio: 2 / 3;
+  place-items: center;
+  align-self: stretch;
+  flex: 0 0 clamp(63px, 9vw, 120px);
+  min-height: 145px;
   overflow: hidden;
   border-radius: var(--radius-control);
   color: var(--agenda-accent-soft);
   background: var(--agenda-selection);
 }
-.recommendation-card__cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.recommendation-card__cover:not(.is-game) img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.recommendation-card__cover.is-game {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: flex-start;
+  background: var(--agenda-panel);
+}
+.recommendation-card__cover.is-game img { display: block; width: 100%; height: auto; }
+.recommendation-card__cover.is-game > svg { margin: var(--space-md) 0; }
+.recommendation-card__steam {
+  display: grid;
+  align-content: center;
+  flex: 1;
+  width: 100%;
+  gap: 4px;
+  padding: var(--space-sm);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.recommendation-card__steam strong { font-size: .75rem; }
+.recommendation-card__steam small { color: var(--agenda-muted); font-size: .65rem; }
+.recommendation-form__actions { flex-wrap: wrap; }
+.recommendation-form__actions > .is-dislike { margin-inline-end: auto; }
 .recommendation-card__body {
   flex: 1;
   min-width: 0;
@@ -98,7 +127,20 @@
   margin-top: auto;
 }
 .recommendation-card__footer .agenda-icon-button { width: 34px; height: 34px; }
-.recommendation-card__author { margin-inline-start: auto; display: inline-flex; }
+.recommendation-card__author {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.recommendation-card__rating {
+  padding: 3px 6px;
+  border-radius: var(--radius-control);
+  background: var(--agenda-selection);
+  color: var(--agenda-accent-soft);
+  font-size: .75rem;
+  white-space: nowrap;
+}
 .recommendation-card__voters {
   display: flex;
   flex-direction: column;

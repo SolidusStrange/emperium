@@ -82,8 +82,8 @@ export default function CatalogPicker({ kind, disabled, selection, onSelect, onC
 
   const items = result?.query === term ? result.items : undefined
   const message = result?.query !== term ? 'Buscando…' : result.error ?? (items?.length ? '' : 'No encontramos coincidencias.')
-  const label = 'Buscar ' + categoryLabel(kind).toLocaleLowerCase('es')
-  const placeholder = kind === 'game' ? 'Nombre del videojuego en Steam' : 'Título o ID de IMDb'
+  const label = 'Buscar ' + (kind === 'manga' ? 'manga' : categoryLabel(kind).toLocaleLowerCase('es'))
+  const placeholder = kind === 'game' ? 'Nombre del videojuego en Steam' : kind === 'manga' ? 'Título del manga' : 'Título o ID de IMDb'
 
   return (
     <section className="agenda-modal__field agenda-catalog">

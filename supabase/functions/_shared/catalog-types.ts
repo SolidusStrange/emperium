@@ -1,5 +1,12 @@
-export type CatalogProvider = 'tmdb' | 'steam'
-export type CatalogKind = 'movie' | 'series' | 'anime' | 'game'
+export type CatalogProvider = 'tmdb' | 'steam' | 'mal'
+export type CatalogKind = 'movie' | 'series' | 'anime' | 'manga' | 'game'
+
+export interface SteamReviewSummary {
+  score: number
+  label: string
+  positive: number
+  total: number
+}
 
 export interface CatalogMetadata {
   provider: CatalogProvider
@@ -25,6 +32,7 @@ export interface CatalogItem extends CatalogMetadata {
 // Solo se aceptan URLs de imágenes emitidas por los adaptadores.
 export function isCatalogImage(provider: unknown, url: unknown): url is string {
   if (typeof url !== 'string') return false
+  if (provider === 'mal') return /^https:\/\/cdn\.myanimelist\.net\/images\/[\w./-]+$/.test(url)
   return provider === 'tmdb'
     ? /^https:\/\/image\.tmdb\.org\/t\/p\/(w185|w500|w780)\/[\w.-]+$/.test(url)
     : provider === 'steam' &&
