@@ -20,6 +20,11 @@ import {
 import type { ProposalAuthor } from '../types/calendar'
 import './RecommendationsPage.css'
 
+const recommendationGroupOrder = [
+  ...RECOMMENDATION_CATEGORY_OPTIONS.filter(({ value }) => value === 'game'),
+  ...RECOMMENDATION_CATEGORY_OPTIONS.filter(({ value }) => value !== 'game'),
+]
+
 const voteLabels = { like: 'Me gusta', dislike: 'No me gusta' }
 const voteIcons = { like: ThumbsUp, dislike: ThumbsDown }
 const voteOptions = ['like', 'dislike'] as const
@@ -189,7 +194,7 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
     if (group) group.push(item)
     else byCategory.set(item.category, [item])
   }
-  const availableCategories = RECOMMENDATION_CATEGORY_OPTIONS.filter(({ value }) => byCategory.has(value))
+  const availableCategories = recommendationGroupOrder.filter(({ value }) => byCategory.has(value))
   const activeFilter = filter !== 'all' && byCategory.has(filter) ? filter : 'all'
 
   return (
@@ -228,15 +233,18 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
           .map(({ value, label }) => (
             <section key={value} className="recommendations-group" data-category={value}
               aria-labelledby={'recommendations-category-' + value}>
-              <header className="recommendations-group__label">
-                <CategoryIcon category={value} size={27} />
-                <h2 id={'recommendations-category-' + value}>{label}</h2>
-              </header>
-              <div className="recommendations-grid">
-                {byCategory.get(value)?.map((item) => (
-                  <RecommendationCard key={item.id} item={item} userId={userId} members={members}
-                    onVote={updateVote} onEdit={() => setEditor(item)} />
-                ))}
+              <div className="recommendations-group__row" tabIndex={0} role="group"
+                aria-label={`Tarjetas de ${label}`}>
+                <header className="recommendations-group__label">
+                  <CategoryIcon category={value} size={27} />
+                  <h2 id={'recommendations-category-' + value}>{label}</h2>
+                </header>
+                <div className="recommendations-grid">
+                  {byCategory.get(value)?.map((item) => (
+                    <RecommendationCard key={item.id} item={item} userId={userId} members={members}
+                      onVote={updateVote} onEdit={() => setEditor(item)} />
+                  ))}
+                </div>
               </div>
             </section>
           ))}

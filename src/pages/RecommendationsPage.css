@@ -55,11 +55,12 @@
   color: var(--agenda-text);
   background: var(--agenda-panel-alt);
 }
-.recommendations-group {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  align-items: start;
+.recommendations-group__row {
+  display: flex;
+  align-items: stretch;
   gap: var(--space-md);
+  overflow-x: auto;
+  padding-bottom: 5px;
 }
 .recommendations-group + .recommendations-group { margin-top: var(--space-lg); }
 
@@ -73,6 +74,10 @@
 .recommendations-group[data-category="other"] { --category-color: #cacedb; }
 
 .recommendations-group__label {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  flex: 0 0 104px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -88,14 +93,13 @@
 }
 .recommendations-group__label h2 { margin: 0; font-size: .78rem; }
 @media (max-width: 650px) {
-  .recommendations-group { grid-template-columns: minmax(0, 1fr); }
+  .recommendations-group__row { gap: var(--space-sm); }
   .recommendations-group__label {
-    justify-self: start;
-    flex-direction: row;
-    min-height: 0;
-    padding: 8px 12px;
+    flex-basis: 78px;
+    padding-inline: 6px;
   }
-  .recommendations-group__label svg { width: 19px; height: 19px; }
+  .recommendations-group__label h2 { font-size: .67rem; }
+  .recommendations-group__label svg { width: 21px; height: 21px; }
 }
 @media (max-width: 390px) {
   .recommendations-page__actions { gap: 6px; }
@@ -104,12 +108,15 @@
 }
 
 .recommendations-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
   gap: var(--space-md);
 }
 .recommendation-card {
   display: flex;
+  flex: 0 0 clamp(220px, calc(100vw - 110px), 438px);
+  width: clamp(220px, calc(100vw - 110px), 438px);
   gap: var(--space-md);
   min-width: 0;
   padding: var(--space-md);

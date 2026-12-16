@@ -1,4 +1,5 @@
 const changes = [
+  { number: 24, date: '2026-12-16', summary: 'Muestra recomendaciones en filas desplazables.' },
   { number: 23, date: '2026-12-16', summary: 'Agrupa y filtra recomendaciones por categoría.' },
   { number: 22, date: '2026-12-16', summary: 'Permite al admin reenviar avisos de votación.' },
   { number: 21, date: '2026-12-16', summary: 'Avisa por Discord al abrir votaciones de fecha.' },
