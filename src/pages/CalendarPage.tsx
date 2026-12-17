@@ -44,6 +44,7 @@ import {
   santiagoDateTimeToIso, santiagoDay, santiagoDayStart,
 } from '../lib/eventHelpers'
 import Brand from '../components/Brand'
+import CalendarCountdown from '../components/CalendarCountdown'
 import ActivityRatingModal from '../components/ActivityRatingModal'
 import BacklogEventCard from '../components/BacklogEventCard'
 import CategoryIcon from '../components/CategoryIcon'
@@ -826,6 +827,8 @@ export default function CalendarPage() {
           </button>
           <h1>{monthTitle}</h1>
         </div>
+
+        <CalendarCountdown isAdmin={profile.role === 'admin'} />
 
         <div className="agenda-topbar__actions">
           <Link to="/recomendaciones" className="agenda-secondary-button agenda-recommendations-trigger"

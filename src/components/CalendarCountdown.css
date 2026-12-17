@@ -1,0 +1,50 @@
+.calendar-countdown {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.calendar-countdown__display, .calendar-countdown__add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.calendar-countdown__display img, .calendar-countdown__placeholder {
+  width: clamp(92px, 10vw, 174px);
+  aspect-ratio: 3;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+}
+.calendar-countdown__placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--agenda-selection);
+  color: var(--agenda-accent-soft);
+}
+.calendar-countdown__clock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.calendar-countdown__clock time { font-size: .65rem; color: var(--agenda-muted); }
+.calendar-countdown__clock strong { font-size: clamp(.85rem, 1.1vw, 1.05rem); color: var(--agenda-accent-soft); }
+.calendar-countdown__preview { width: 100%; aspect-ratio: 3; object-fit: cover; border-radius: var(--radius-control); }
+.calendar-countdown__actions { flex-wrap: wrap; }
+.avatar-crop__viewport.is-wide { width: 100%; aspect-ratio: 3; border-radius: var(--radius-control); }
+
+@media (min-width: 1400px) {
+  .agenda-topbar:has(> .calendar-countdown) {
+    grid-template-columns: minmax(150px, 10vw) max-content minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 1399px) {
+  .agenda-topbar:has(> .calendar-countdown) > .agenda-topbar__actions { grid-column: 3; grid-row: 1; }
+  .calendar-countdown { grid-column: 1 / -1; grid-row: 2; padding-bottom: var(--space-xs); }
+}
+@media (max-width: 960px) {
+  .agenda-topbar:has(> .calendar-countdown) > .agenda-topbar__actions { grid-column: 2; }
+  .calendar-countdown { grid-row: 3; }
+}
