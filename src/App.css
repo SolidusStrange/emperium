@@ -287,6 +287,8 @@
 
 .primary-button { background: var(--agenda-blue); color: var(--agenda-on-accent); }
 .primary-button:hover:not(:disabled) { background: var(--agenda-accent-soft); color: var(--agenda-on-accent); }
+.primary-button.dashboard-recommendations-link { background: var(--agenda-success); color: var(--agenda-on-accent); }
+.primary-button.dashboard-recommendations-link:hover { background: color-mix(in srgb, var(--agenda-success) 85%, white); }
 .secondary-button { color: var(--agenda-text); border: 1px solid var(--agenda-border); }
 .secondary-button:hover { background: var(--agenda-hover); }
 .auth-card, .status-card { border-radius: var(--radius-card); box-shadow: none; }

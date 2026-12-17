@@ -146,6 +146,9 @@ function HomePage() {
           Abrir calendario
         </Link>
         <PollsLink isAdmin={profile.role === 'admin'} />
+        <Link to="/recomendaciones" className="primary-button button-link dashboard-recommendations-link">
+          Recomendaciones
+        </Link>
 
         {profile.role === 'admin' && (
           <Link to="/admin" className="primary-button button-link">
