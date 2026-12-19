@@ -15,7 +15,7 @@ export default function PollEditorForm({ poll, busy, onCancel, onSave, onDelete 
   const [multiple, setMultiple] = useState(poll?.allowMultiple ?? false)
   const [options, setOptions] = useState(() => poll
     ? poll.options.map(({ id, label, url }, key) => ({ key, id: id as string | null, label, url: url ?? '' }))
-    : [0, 1].map(key => ({ key, id: null, label: '', url: '' })))
+    : [])
   const nextKey = useRef(options.length)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,6 +42,7 @@ export default function PollEditorForm({ poll, busy, onCancel, onSave, onDelete 
       </label>
       <fieldset className="poll-options">
         <legend>Opciones</legend>
+        {options.length === 0 && <p className="poll-muted">Puedes agregar opciones ahora o más adelante.</p>}
         {options.map((option, index) => (
           <div className="poll-option-field" key={option.key}>
             <label className="poll-field">Opción {index + 1}
@@ -54,7 +55,7 @@ export default function PollEditorForm({ poll, busy, onCancel, onSave, onDelete 
                 onChange={event => setOptions(options.map(item =>
                   item.key === option.key ? { ...item, url: event.target.value } : item))} />
             </label>
-            {option.id === null && options.length > 2 && (
+            {option.id === null && (
               <button type="button" className="poll-button" aria-label={`Quitar opción ${index + 1}`}
                 onClick={() => setOptions(options.filter(item => item.key !== option.key))}><X size={16} /></button>
             )}

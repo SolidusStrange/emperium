@@ -1,4 +1,5 @@
 const changes = [
+  { number: 27, date: '2026-12-19', summary: 'Permite crear postulaciones sin opciones.' },
   { number: 26, date: '2026-12-16', summary: 'Agrega acceso a Recomendaciones desde Inicio.' },
   { number: 25, date: '2026-12-16', summary: 'Agrega una cuenta regresiva al calendario.' },
   { number: 24, date: '2026-12-16', summary: 'Muestra recomendaciones en filas desplazables.' },

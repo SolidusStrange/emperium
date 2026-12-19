@@ -54,6 +54,7 @@ function PollBallot({ poll, open, busy, onVote }: {
   const [draft, setDraft] = useState<string[] | null>(null)
   const selection = draft ?? poll.myOptions
   const changed = selection.length !== poll.myOptions.length || selection.some(id => !poll.myOptions.includes(id))
+  if (poll.options.length === 0) return <p className="poll-muted">Aún no hay opciones para votar.</p>
 
   return (
     <form className="poll-form" onSubmit={event => {
