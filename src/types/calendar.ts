@@ -80,6 +80,7 @@ export interface EventResponseItem {
 
 // Evento que ya tiene fecha y hora definitivas.
 export interface EventCatalogFields {
+  genres: string[] | null
   catalog_metadata: CatalogMetadata | null
   catalog_image_url: string | null
 }

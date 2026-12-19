@@ -9,6 +9,7 @@ import {
 } from '../services/recommendationService'
 import { RECOMMENDATION_CATEGORY_OPTIONS, type RecommendationCategory } from '../lib/recommendationCategories'
 import { decodeHtmlEntities } from '../lib/decodeHtmlEntities'
+import { parseGenres } from '../lib/genres'
 import { parseRating } from '../services/ratingService'
 import CatalogPicker from './CatalogPicker'
 
@@ -25,6 +26,7 @@ export default function RecommendationForm({ item, onClose, onSaved, onDeleted }
   const [description, setDescription] = useState(() =>
     item?.category === 'game' ? decodeHtmlEntities(item.description) : item?.description ?? '',
   )
+  const [genres, setGenres] = useState(item?.genres?.join(', ') ?? '')
   const [reason, setReason] = useState(item?.reason ?? '')
   const [rating, setRating] = useState(item?.author_rating?.toLocaleString('es-CL') ?? '')
   const [url, setUrl] = useState(item?.external_url ?? '')
@@ -38,6 +40,7 @@ export default function RecommendationForm({ item, onClose, onSaved, onDeleted }
 
   function selectItem(item: CatalogItem) {
     setCatalog(item)
+    setGenres(item.genres?.join(', ') ?? '')
     setOriginalCover(null)
     setTitle(item.title.slice(0, 150))
     if (item.description) setDescription(item.description.slice(0, 1000))
@@ -62,6 +65,7 @@ export default function RecommendationForm({ item, onClose, onSaved, onDeleted }
     try {
       const input = {
         category, title: title.trim(), description: description.trim(), reason: reason.trim(),
+        genres: parseGenres(genres),
         author_rating: rating.trim() ? parseRating(rating) : null,
         external_url: link.normalized,
         cover_url: catalog && isCatalogImage(catalog.provider, catalog.imageUrl) ? catalog.imageUrl : originalCover,
@@ -101,6 +105,7 @@ export default function RecommendationForm({ item, onClose, onSaved, onDeleted }
           <select value={category} disabled={saving} onChange={(event) => {
             setCategory(event.target.value as RecommendationCategory)
             setOriginalCover(null)
+            setGenres('')
             setCatalog(null)
           }}>
             {RECOMMENDATION_CATEGORY_OPTIONS.filter(({ value }) => value !== 'other' || item?.category === 'other')
@@ -109,6 +114,10 @@ export default function RecommendationForm({ item, onClose, onSaved, onDeleted }
         </label>
         {kind && <CatalogPicker key={kind} kind={kind} disabled={saving} selection={catalog}
           onSelect={selectItem} onClear={() => setCatalog(null)} />}
+        <label className="agenda-modal__field">
+          Géneros (opcional, separados por comas)
+          <input type="text" value={genres} disabled={saving} onChange={(event) => setGenres(event.target.value)} />
+        </label>
         <label className="agenda-modal__field">
           Título
           <input type="text" maxLength={150} required disabled={saving} value={title}

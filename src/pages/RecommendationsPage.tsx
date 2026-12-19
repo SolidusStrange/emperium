@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, Pencil, Plus, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { isCatalogImage, type SteamReviewSummary } from '../../supabase/functions/_shared/catalog-types'
 import Brand from '../components/Brand'
+import GenreFilter from '../components/GenreFilter'
+import { genreKey, genreOptions, matchesGenre } from '../lib/genres'
 import CategoryIcon from '../components/CategoryIcon'
 import { MemberAvatar } from '../components/MemberIdentity'
 import RecommendationForm from '../components/RecommendationForm'
@@ -11,6 +13,7 @@ import { loadSteamReviews } from '../services/catalogService'
 import { RECOMMENDATION_CATEGORY_OPTIONS, type RecommendationCategory } from '../lib/recommendationCategories'
 import { getSafeExternalHref } from '../lib/eventHelpers'
 import {
+  loadLegacyRecommendationGenres,
   loadRecommendationMembers,
   loadRecommendations,
   setRecommendationVote,
@@ -158,6 +161,8 @@ function RecommendationCard({ item, userId, members, onVote, onEdit }: {
 export default function RecommendationsPage({ userId }: { userId: string }) {
   const [items, setItems] = useState<Recommendation[]>([])
   const [members, setMembers] = useState<ReadonlyMap<string, ProposalAuthor>>(new Map())
+  const [genreFilter, setGenreFilter] = useState('')
+  const [legacyGenres, setLegacyGenres] = useState<Record<string, string[]>>({})
   const [filter, setFilter] = useState<RecommendationCategory | 'all'>('all')
   const [editor, setEditor] = useState<Recommendation | 'new' | null>(null)
   const [loading, setLoading] = useState(true)
@@ -179,6 +184,23 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
     return () => { active = false }
   }, [retry])
 
+  useEffect(() => {
+    if (filter === 'all') return
+    const missing = items.filter((item) => item.category === filter && item.genres == null && !(item.id in legacyGenres))
+    let active = true
+    async function recover() {
+      const recovered: Record<string, string[]> = {}
+      for (let index = 0; index < missing.length && active; index += 3) {
+        await Promise.all(missing.slice(index, index + 3).map(async (item) => {
+          recovered[item.id] = await loadLegacyRecommendationGenres(item).catch(() => [])
+        }))
+      }
+      if (active && missing.length) setLegacyGenres((previous) => ({ ...previous, ...recovered }))
+    }
+    void recover()
+    return () => { active = false }
+  }, [filter, items, legacyGenres])
+
   function updateVote(id: string, vote: RecommendationVote | null) {
     setItems((current) => current.map((item) => {
       if (item.id !== id) return item
@@ -196,6 +218,9 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
   }
   const availableCategories = recommendationGroupOrder.filter(({ value }) => byCategory.has(value))
   const activeFilter = filter !== 'all' && byCategory.has(filter) ? filter : 'all'
+  const genresFor = (item: Recommendation) => item.genres ?? legacyGenres[item.id] ?? []
+  const genreChoices = activeFilter === 'all' ? [] : genreOptions((byCategory.get(activeFilter) ?? []).flatMap(genresFor))
+  const selectedGenre = genreChoices.some((genre) => genreKey(genre) === genreFilter) ? genreFilter : ''
 
   return (
     <main className="agenda-app recommendations-page">
@@ -209,10 +234,14 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
           <div className="recommendations-page__actions">
             <select className="recommendations-page__filter" aria-label="Filtrar por categoría"
               disabled={availableCategories.length === 0} value={activeFilter}
-              onChange={(event) => setFilter(event.target.value as RecommendationCategory | 'all')}>
+              onChange={(event) => {
+                setFilter(event.target.value as RecommendationCategory | 'all')
+                setGenreFilter('')
+              }}>
               <option value="all">Todas las categorías</option>
               {availableCategories.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
+            {genreChoices.length > 0 && <GenreFilter options={genreChoices} value={selectedGenre} onChange={setGenreFilter} />}
             <button type="button" className="agenda-primary-button recommendations-page__add"
               disabled={loading || Boolean(error)} onClick={() => setEditor('new')}><Plus size={17} /> Añadir recomendación</button>
           </div>
@@ -240,9 +269,9 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
                   <h2 id={'recommendations-category-' + value}>{label}</h2>
                 </header>
                 <div className="recommendations-grid">
-                  {byCategory.get(value)?.map((item) => (
+                  {byCategory.get(value)?.filter((item) => matchesGenre(genresFor(item), selectedGenre)).map((item) => (
                     <RecommendationCard key={item.id} item={item} userId={userId} members={members}
-                      onVote={updateVote} onEdit={() => setEditor(item)} />
+                      onVote={updateVote} onEdit={() => setEditor({ ...item, genres: genresFor(item) })} />
                   ))}
                 </div>
               </div>
@@ -253,6 +282,7 @@ export default function RecommendationsPage({ userId }: { userId: string }) {
         onSaved={(item) => {
           setItems((current) => editor === 'new' ? [item, ...current] : current.map((row) => row.id === item.id ? item : row))
           if (activeFilter !== 'all') setFilter(item.category)
+          setGenreFilter('')
           setEditor(null)
         }} onDeleted={(id) => {
           setItems((current) => current.filter((item) => item.id !== id))

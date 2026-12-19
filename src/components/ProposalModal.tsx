@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 
+import { parseGenres } from '../lib/genres'
 import CategoryIcon from './CategoryIcon'
 import CatalogPicker from './CatalogPicker'
 import type { CatalogItem } from '../../supabase/functions/_shared/catalog-types'
@@ -64,6 +65,7 @@ export default function ProposalModal({
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [genres, setGenres] = useState('')
   const [category, setCategory] = useState<EventCategory>('movie')
   const [seasonNumber, setSeasonNumber] = useState('')
   const [episodeNumber, setEpisodeNumber] = useState('')
@@ -103,6 +105,7 @@ export default function ProposalModal({
     setTitle('')
     setDescription('')
     setCategory('movie')
+    setGenres('')
     setSeasonNumber('')
     setEpisodeNumber('')
     setEpisodeTotal('')
@@ -153,6 +156,7 @@ export default function ProposalModal({
 
   function applyCatalogItem(item: CatalogItem) {
     setCatalogItem(item)
+    setGenres(item.genres?.join(', ') ?? '')
     setUseCatalogImage(true)
     setTitle(item.title.slice(0, PROPOSAL_TITLE_MAX_LENGTH))
     if (item.description) setDescription(item.description.slice(0, PROPOSAL_DESCRIPTION_MAX_LENGTH))
@@ -260,6 +264,7 @@ export default function ProposalModal({
         title: cleanTitle,
         description: cleanDescription,
         category,
+        genres: parseGenres(genres),
         ...episodes,
         externalUrl: urlValidation.normalized ?? '',
         coverImage,
@@ -333,6 +338,7 @@ export default function ProposalModal({
                     onClick={() => {
                       if (category === option.value) return
                       setCategory(option.value)
+                      setGenres('')
                       setCatalogItem(null)
                     }}
                     aria-pressed={isSelected}
@@ -350,6 +356,11 @@ export default function ProposalModal({
             <CatalogPicker key={catalogKind} kind={catalogKind} selection={catalogItem}
               disabled={isBusy} onSelect={applyCatalogItem} onClear={() => setCatalogItem(null)} />
           )}
+
+          <label className="agenda-modal__field">
+            Géneros (opcional, separados por comas)
+            <input type="text" value={genres} onChange={(event) => setGenres(event.target.value)} disabled={isBusy} />
+          </label>
 
           <div className="agenda-modal__field">
             <div className="agenda-modal__label-row">

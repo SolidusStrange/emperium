@@ -68,6 +68,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.agenda-genre-filter {
+  min-height: 34px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--agenda-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--agenda-text);
+  background: var(--agenda-panel-alt);
+}
+
 .visually-hidden:focus-visible + label { outline: 2px solid var(--agenda-accent-soft); }
 
 .member-avatar {

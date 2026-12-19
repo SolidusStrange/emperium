@@ -24,6 +24,7 @@ export interface CreateProposalInput extends EventEpisodeFields {
   title: string
   description: string
   category: EventCategory
+  genres: string[]
   externalUrl: string
   coverImage: ProcessedCoverImage | null
   catalogItem: CatalogItem | null
@@ -193,6 +194,7 @@ export async function createProposal(
       title,
       description,
       category: input.category,
+      genres: input.genres,
       season_number: seasonNumber,
       episode_number: episodeNumber,
       episode_total: episodeTotal,

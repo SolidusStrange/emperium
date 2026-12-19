@@ -43,6 +43,8 @@ import {
   CALENDAR_TIME_ZONE, DATE_VOTE_LABEL, EVENT_CATEGORY_OPTIONS, episodeLabel,
   santiagoDateTimeToIso, santiagoDay, santiagoDayStart,
 } from '../lib/eventHelpers'
+import GenreFilter from '../components/GenreFilter'
+import { genreKey, genreOptions, matchesGenre } from '../lib/genres'
 import Brand from '../components/Brand'
 import CalendarCountdown from '../components/CalendarCountdown'
 import ActivityRatingModal from '../components/ActivityRatingModal'
@@ -332,6 +334,7 @@ export default function CalendarPage() {
   const linkedOption = useRef(voteLink.get('votar'))
   const linkedDate = voteLink.has('votar') ? voteLink.get('fecha') : null
   const [viewMode, setViewMode] = useState<ViewMode>('month')
+  const [activityGenre, setActivityGenre] = useState('')
   const [activityCategory, setActivityCategory] = useState<EventCategory | 'all'>('all')
   const [suggestionBoxOpen, setSuggestionBoxOpen] = useState(false)
   const [today, setToday] = useState(() => dateKey(new Date()))
@@ -803,10 +806,17 @@ export default function CalendarPage() {
     }
   }
 
-  const pendingActivities = data.backlogEvents.filter((event) =>
-    activityCategory === 'all' || event.category === activityCategory)
-  const activityHistory = data.completedActivities.filter((event) =>
-    activityCategory === 'all' || event.category === activityCategory)
+  const matchesCategory = (event: BacklogEvent | ScheduledEvent) =>
+    activityCategory === 'all' || event.category === activityCategory
+  const genresFor = (event: BacklogEvent | ScheduledEvent) => event.genres ?? event.catalog_metadata?.genres ?? []
+  const pendingByCategory = data.backlogEvents.filter(matchesCategory)
+  const historyByCategory = data.completedActivities.filter(matchesCategory)
+  const genreChoices = activityCategory === 'all' ? [] : genreOptions(
+    [...pendingByCategory, ...historyByCategory].flatMap(genresFor),
+  )
+  const selectedGenre = genreChoices.some((genre) => genreKey(genre) === activityGenre) ? activityGenre : ''
+  const pendingActivities = pendingByCategory.filter((event) => matchesGenre(genresFor(event), selectedGenre))
+  const activityHistory = historyByCategory.filter((event) => matchesGenre(genresFor(event), selectedGenre))
 
   return (
     <main className="agenda-app">
@@ -1184,13 +1194,14 @@ export default function CalendarPage() {
 
         <div className="agenda-category-grid agenda-activity-filters" role="group" aria-label="Filtrar actividades por categoría">
           <button type="button" className={`agenda-category-chip${activityCategory === 'all' ? ' is-selected' : ''}`}
-            aria-pressed={activityCategory === 'all'} onClick={() => setActivityCategory('all')}>Todas</button>
+            aria-pressed={activityCategory === 'all'} onClick={() => { setActivityCategory('all'); setActivityGenre('') }}>Todas</button>
           {EVENT_CATEGORY_OPTIONS.map(({ value, label }) => (
             <button key={value} type="button" className={`agenda-category-chip${activityCategory === value ? ' is-selected' : ''}`}
-              aria-pressed={activityCategory === value} onClick={() => setActivityCategory(value)}>
+              aria-pressed={activityCategory === value} onClick={() => { setActivityCategory(value); setActivityGenre('') }}>
               <CategoryIcon category={value} size={14} /> {label}
             </button>
           ))}
+          {genreChoices.length > 0 && <GenreFilter options={genreChoices} value={selectedGenre} onChange={setActivityGenre} />}
         </div>
 
         {proposalError && <p className="agenda-inline-message agenda-inline-message--error" role="alert">{proposalError}</p>}
@@ -1212,7 +1223,8 @@ export default function CalendarPage() {
           <div className="agenda-pending-empty">
             <CalendarDays size={20} />
             <span>
-              {activityCategory === 'all' ? 'Todavía no hay sugerencias pendientes. Usa «Añadir sugerencia» para proponer una actividad al grupo.'
+              {selectedGenre ? 'No hay sugerencias pendientes de este género.'
+                : activityCategory === 'all' ? 'Todavía no hay sugerencias pendientes. Usa «Añadir sugerencia» para proponer una actividad al grupo.'
                 : 'No hay sugerencias pendientes en esta categoría.'}
             </span>
           </div>
@@ -1234,7 +1246,8 @@ export default function CalendarPage() {
         <section className="agenda-movie-history" aria-labelledby="activity-history-title">
           <h2 id="activity-history-title">Actividades realizadas</h2>
           {activityHistory.length === 0 ? (
-            <p className="agenda-empty-small">{activityCategory === 'all' ? 'Aún no hay actividades realizadas.'
+            <p className="agenda-empty-small">{selectedGenre ? 'No hay actividades realizadas de este género.'
+              : activityCategory === 'all' ? 'Aún no hay actividades realizadas.'
               : 'No hay actividades realizadas en esta categoría.'}</p>
           ) : (
             <div className="agenda-pending-list">

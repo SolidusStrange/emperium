@@ -7,6 +7,7 @@ interface Manga {
   title: string
   synopsis?: string | null
   images?: { jpg?: { large_image_url?: string; image_url?: string } }
+  genres?: { name: string }[]
   published?: { from?: string | null }
 }
 
@@ -16,13 +17,14 @@ interface MalManga {
   main_picture?: { large?: string; medium?: string }
   synopsis?: string
   start_date?: string
+  genres?: { name: string }[]
 }
 
 function normalizeMal(item: MalManga): CatalogItem {
   const image = item.main_picture?.large ?? item.main_picture?.medium
   return {
     provider: 'mal', externalId: String(item.id), title: item.title,
-    description: item.synopsis, releaseDate: item.start_date,
+    description: item.synopsis, releaseDate: item.start_date, genres: item.genres?.map(({ name }) => name),
     imageUrl: isCatalogImage('mal', image) ? image : undefined,
     externalUrl: `https://myanimelist.net/manga/${item.id}`,
   }
@@ -33,6 +35,7 @@ function normalize(item: Manga): CatalogItem {
   return {
     provider: 'mal', externalId: String(item.mal_id), title: item.title,
     description: item.synopsis ?? undefined,
+    genres: item.genres?.map(({ name }) => name),
     releaseDate: item.published?.from?.slice(0, 10),
     imageUrl: isCatalogImage('mal', image) ? image : undefined,
     externalUrl: `https://myanimelist.net/manga/${item.mal_id}`,
@@ -57,7 +60,7 @@ export const mangaProvider = {
     const clientId = Deno.env.get('MAL_CLIENT_ID')
     if (clientId) {
       const url = new URL(`https://api.myanimelist.net/v2/manga/${id}`)
-      url.searchParams.set('fields', 'id,title,main_picture,synopsis,start_date')
+      url.searchParams.set('fields', 'id,title,main_picture,synopsis,start_date,genres')
       return normalizeMal(await providerJson<MalManga>(url, { 'X-MAL-CLIENT-ID': clientId }))
     }
     const { data } = await providerJson<{ data: Manga }>(new URL(`https://api.jikan.moe/v4/manga/${id}`))
