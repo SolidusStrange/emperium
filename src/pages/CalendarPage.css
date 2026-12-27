@@ -2454,7 +2454,7 @@
 
 .agenda-gacha-button:hover:not(:disabled) { background: #ffd08a; }
 .agenda-gacha-button:disabled { opacity: 0.55; cursor: default; }
-.agenda-movie-gacha { max-width: min(510px, calc(100% - 24px)); }
+.agenda-movie-gacha { max-width: min(610px, calc(100% - 24px)); }
 .agenda-movie-gacha h2 { display: flex; align-items: center; gap: 0.55rem; }
 .agenda-movie-gacha h2 svg, .agenda-gacha-result svg { color: #f3bb66; flex: none; }
 .agenda-movie-gacha h3 { margin: 0 0 0.55rem; font-size: 0.9rem; }

@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { invokeMemberFunction } from './edgeService'
+import { eventCoverUrl, resolveCoverUrls } from './proposalService'
 
 export type MovieGachaNotice = 'opened' | 'finished' | 'failed'
 
@@ -19,6 +20,20 @@ export interface MovieGachaRound {
 export interface MovieGachaBoard {
   round: MovieGachaRound | null
   can_start: boolean
+}
+
+export interface MovieGachaCardDetails {
+  title: string
+  description: string | null
+  coverUrl: string | null
+}
+
+export async function loadMovieGachaCard(eventId: string): Promise<MovieGachaCardDetails | null> {
+  const { data, error } = await supabase.from('events')
+    .select('title, description, cover_path, catalog_metadata, catalog_image_url').eq('id', eventId).maybeSingle()
+  if (error || !data) return null
+  const covers = await resolveCoverUrls([data.cover_path])
+  return { title: data.title, description: data.description, coverUrl: eventCoverUrl(data, covers) }
 }
 
 export async function loadMovieGacha(roundId: string | null): Promise<MovieGachaBoard> {

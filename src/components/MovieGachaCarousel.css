@@ -1,0 +1,124 @@
+.movie-gacha-carousel {
+  position: relative;
+  height: clamp(246px, 53vw, 346px);
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #51435c;
+  border-radius: .85rem;
+  background: radial-gradient(ellipse at 50% 64%, #574061 0%, #2c2438 47%, #1a1722 86%);
+}
+
+.movie-gacha-carousel::before {
+  content: "";
+  position: absolute;
+  inset: 23% 12% 6%;
+  z-index: -1;
+  border: 1px solid #77618e75;
+  border-radius: 50%;
+  transform: rotateX(65deg) translateY(30%);
+  box-shadow: 0 0 0 22px #80639f18, 0 0 0 41px #80639f0e;
+}
+
+.movie-gacha-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(106px, 29vw, 184px);
+  aspect-ratio: 2 / 3;
+  will-change: transform;
+  pointer-events: none;
+  opacity: var(--gacha-opacity, 1);
+}
+
+.movie-gacha-carousel[data-revealed="true"] .movie-gacha-card[data-picked="false"] { opacity: .40; }
+
+.movie-gacha-card__flip {
+  position: absolute;
+  inset: 0;
+  border-radius: .85rem;
+  transform-style: preserve-3d;
+  transition: transform .64s cubic-bezier(.24, .72, .28, 1);
+  box-shadow: 0 18px 24px #0a0814a8;
+}
+
+.movie-gacha-card[data-flipped="true"] .movie-gacha-card__flip {
+  transform: rotateY(180deg);
+  box-shadow: 0 0 28px #f1b85f6b, 0 18px 24px #0a0814a8;
+}
+
+.movie-gacha-card__back, .movie-gacha-card__front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  backface-visibility: hidden;
+}
+
+.movie-gacha-card__back img, .movie-gacha-card__cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.movie-gacha-card__front {
+  display: grid;
+  place-items: center;
+  transform: rotateY(180deg);
+  border: 3px solid #f4c985;
+  background: radial-gradient(ellipse at 35% 32%, #775682, #252034 66%);
+  color: #fff7e9;
+}
+
+.movie-gacha-card__front::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #ffebbc8c;
+  border-radius: .48rem;
+}
+
+.movie-gacha-card__cover { position: absolute; inset: 0; }
+.movie-gacha-card__placeholder { color: #f4c985; }
+
+.movie-gacha-card__text {
+  position: absolute;
+  inset: 0;
+  padding: clamp(9px, 2.2vw, 13px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(#13101dd9, transparent 29%, transparent 52%, #13101dea 82%, #100d18);
+  text-shadow: 0 1px 6px #080611;
+  overflow-wrap: anywhere;
+}
+
+.movie-gacha-card__text strong, .movie-gacha-card__text p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+
+.movie-gacha-card__text strong {
+  -webkit-line-clamp: 3;
+  font-family: Georgia, serif;
+  font-size: clamp(.9rem, 3vw, 1.34rem);
+  line-height: 1.05;
+  letter-spacing: .01em;
+}
+
+.movie-gacha-card__text p {
+  -webkit-line-clamp: 5;
+  font-size: clamp(.64rem, 2.1vw, .75rem);
+  line-height: 1.22;
+}
+
+.movie-gacha-synopsis summary { cursor: pointer; color: var(--agenda-accent-soft); }
+.movie-gacha-synopsis p { margin: .45rem 0 0; }
+
+.agenda-gacha-result { justify-content: space-between; flex-wrap: wrap; }
+.agenda-gacha-result__status { display: flex; align-items: center; gap: .5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .movie-gacha-card__flip { transition: none; }
+}
