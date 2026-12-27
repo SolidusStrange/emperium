@@ -31,7 +31,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
   const [params] = useSearchParams()
 
   if (loading) return <LoadingPage />
-  if (user) return <Navigate to={params.has('votar') ? '/calendar?' + params.toString() : '/'} replace />
+  if (user) return <Navigate to={params.has('votar') || params.has('gacha') ? '/calendar?' + params.toString() : '/'} replace />
 
   return children
 }

@@ -1,4 +1,5 @@
 const changes = [
+  { number: 29, date: '2026-12-26', summary: 'Agrega un gacha de películas pendientes con avisos por Discord.' },
   { number: 28, date: '2026-12-19', summary: 'Agrega filtros por género en actividades y recomendaciones.' },
   { number: 27, date: '2026-12-19', summary: 'Permite crear postulaciones sin opciones.' },
   { number: 26, date: '2026-12-16', summary: 'Agrega acceso a Recomendaciones desde Inicio.' },

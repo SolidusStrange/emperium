@@ -1,16 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { dateKey, discordCalendarUrl, discordVotingChannel, snowflake, uuid, when } from '../_shared/discord-voting.ts'
 import { memberEndpoint, RequestError } from '../_shared/member.ts'
-
-const snowflake = /^[0-9]{17,20}$/
-const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const defaultChannel = '1582754395177750669'
-const defaultCalendarUrl = 'https://solidusstrange.github.io/emperium/calendar'
-const when = new Intl.DateTimeFormat('es-CL', {
-  timeZone: 'America/Santiago', dateStyle: 'full', timeStyle: 'short',
-})
-const dateKey = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
-})
 
 Deno.serve(memberEndpoint(async ({ optionId, reminderId }, { client, userId, isAdmin, url }) => {
   const isReminder = reminderId !== undefined
@@ -41,9 +31,6 @@ Deno.serve(memberEndpoint(async ({ optionId, reminderId }, { client, userId, isA
     throw new RequestError('La actividad ya no está abierta a votación.', 409)
   }
 
-  const token = Deno.env.get('DISCORD_BOT_TOKEN')
-  const channelId = Deno.env.get('DISCORD_VOTING_CHANNEL_ID') ?? defaultChannel
-  if (!token || !snowflake.test(channelId)) throw new RequestError('Configura el bot y el canal de votaciones de Discord.', 503)
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
@@ -55,24 +42,10 @@ Deno.serve(memberEndpoint(async ({ optionId, reminderId }, { client, userId, isA
     if (prior) throw new RequestError('El aviso ya está en curso o quedó pendiente de confirmación.', 409)
   }
 
-  const headers = { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' }
-  const discord = (path: string, body?: Record<string, unknown>) => fetch(`https://discord.com/api/v10/${path}`, {
-    method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(5500),
-  })
-  const channel = await discord(`channels/${channelId}`)
-  if (!channel.ok) throw new RequestError('El bot no puede acceder al canal de votaciones.', 502)
-  const { guild_id: guildId } = await channel.json()
-  if (typeof guildId !== 'string' || !snowflake.test(guildId)) throw new RequestError('El canal debe pertenecer al servidor.', 502)
-  const roles = await discord(`guilds/${guildId}/roles`)
-  if (!roles.ok) throw new RequestError('No se pudieron consultar los roles de Discord.', 502)
-  const matches = (await roles.json() as { name: string; id: string }[])
-    .filter((role) => role.name.trim().toLowerCase() === 'guild' && role.id !== guildId && snowflake.test(role.id))
-  if (matches.length !== 1) throw new RequestError('El servidor debe tener un único rol llamado guild.', 503)
-  const roleId = matches[0].id
+  const { roleId, post } = await discordVotingChannel()
 
   const start = new Date(option.starts_at)
-  const voteUrl = new URL(Deno.env.get('EMPERIUM_CALENDAR_URL') ?? defaultCalendarUrl)
+  const voteUrl = discordCalendarUrl()
   voteUrl.searchParams.set('votar', optionId)
   voteUrl.searchParams.set('fecha', dateKey.format(start))
   if (!isReminder) {
@@ -83,7 +56,7 @@ Deno.serve(memberEndpoint(async ({ optionId, reminderId }, { client, userId, isA
 
   let response: Response
   try {
-    response = await discord(`channels/${channelId}/messages`, {
+    response = await post({
       content: `<@&${roleId}> Hay una fecha nueva esperando sus votos.`,
       allowed_mentions: { parse: [], roles: [roleId] },
       nonce: (typeof reminderId === 'string' ? reminderId : optionId).replaceAll('-', '').slice(0, 24),

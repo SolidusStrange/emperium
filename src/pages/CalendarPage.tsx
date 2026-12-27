@@ -27,6 +27,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Dice5,
   Layers3,
   Mailbox,
   UserRound,
@@ -51,6 +52,7 @@ import ActivityRatingModal from '../components/ActivityRatingModal'
 import BacklogEventCard from '../components/BacklogEventCard'
 import CategoryIcon from '../components/CategoryIcon'
 import CoordinationModal from '../components/CoordinationModal'
+import MovieGachaModal from '../components/MovieGachaModal'
 import ProposalModal from '../components/ProposalModal'
 import ScheduleProposalModal from '../components/ScheduleProposalModal'
 import ScheduledEventModal from '../components/ScheduledEventModal'
@@ -332,7 +334,11 @@ export default function CalendarPage() {
   const { search } = useLocation()
   const voteLink = new URLSearchParams(search)
   const linkedOption = useRef(voteLink.get('votar'))
-  const linkedDate = voteLink.has('votar') ? voteLink.get('fecha') : null
+  const gachaLink = voteLink.get('gacha')
+  const linkedDate = voteLink.has('votar') || gachaLink ? voteLink.get('fecha') : null
+  const [gachaTarget, setGachaTarget] = useState<string | null | undefined>(() =>
+    gachaLink && /^[a-f0-9-]{36}$/i.test(gachaLink) ? gachaLink : undefined,
+  )
   const [viewMode, setViewMode] = useState<ViewMode>('month')
   const [activityGenre, setActivityGenre] = useState('')
   const [activityCategory, setActivityCategory] = useState<EventCategory | 'all'>('all')
@@ -737,7 +743,7 @@ export default function CalendarPage() {
     return <main className="calendar-loading">Comprobando sesión...</main>
   }
 
-  if (!user || !profile) return <Navigate to={{ pathname: "/login", search: voteLink.has("votar") ? search : "" }} replace />
+  if (!user || !profile) return <Navigate to={{ pathname: "/login", search: voteLink.has("votar") || gachaLink ? search : "" }} replace />
   if (profile.membership_status !== 'approved' || profile.must_change_password) {
     return <Navigate to="/" replace />
   }
@@ -1178,6 +1184,9 @@ export default function CalendarPage() {
               {pendingActivities.length}{' '}
               {pendingActivities.length === 1 ? 'actividad' : 'actividades'}
             </span>
+            <button type="button" className="agenda-gacha-button" onClick={() => setGachaTarget(null)}>
+              <Dice5 size={17} /> Película al azar
+            </button>
             <button
               type="button"
               className="agenda-suggest-button"
@@ -1261,6 +1270,18 @@ export default function CalendarPage() {
           )}
         </section>
       </section>
+
+      {gachaTarget !== undefined && <MovieGachaModal
+        linkedRound={gachaTarget} today={today} userId={user.id} isAdmin={profile.role === 'admin'} members={membersById}
+        onClose={() => setGachaTarget(undefined)}
+        onFinished={() => void refreshData()}
+        onShowWinner={(eventId, start) => {
+          setGachaTarget(undefined)
+          selectMiniDate(santiagoDay(new Date(start)))
+          setScheduledModalEventId(eventId)
+          void refreshData()
+        }}
+      />}
 
       <ProposalModal
         open={proposalModalOpen}

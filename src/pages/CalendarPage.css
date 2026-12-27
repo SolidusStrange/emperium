@@ -2412,3 +2412,62 @@
   }
   .calendar-event__vote-label { display: none; }
 }
+.agenda-gacha-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--control-height, 36px);
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #ffcf81;
+  border-radius: 0.6rem;
+  background: #f3bb66;
+  color: #2c1d0e;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.agenda-gacha-button:hover:not(:disabled) { background: #ffd08a; }
+.agenda-gacha-button:disabled { opacity: 0.55; cursor: default; }
+.agenda-movie-gacha { max-width: min(510px, calc(100% - 24px)); }
+.agenda-movie-gacha h2 { display: flex; align-items: center; gap: 0.55rem; }
+.agenda-movie-gacha h2 svg, .agenda-gacha-result svg { color: #f3bb66; flex: none; }
+.agenda-movie-gacha h3 { margin: 0 0 0.55rem; font-size: 0.9rem; }
+.agenda-gacha-result {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  padding: 0.8rem;
+  border: 1px solid var(--agenda-border);
+  border-radius: 0.55rem;
+  background: var(--agenda-panel-alt);
+}
+
+.agenda-gacha-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.agenda-gacha-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--agenda-panel-alt);
+  border-radius: 0.45rem;
+}
+
+.agenda-gacha-results li.is-winner { outline: 1px solid #f3bb66; }
+.agenda-gacha-results small { margin-inline-start: 0.55rem; color: var(--agenda-muted); }
+.agenda-gacha-results__draws {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  max-width: 10rem;
+}

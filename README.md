@@ -97,6 +97,20 @@ La sección **Votaciones** requiere la migración `018_member_polls.sql` en Supa
 
 La migración `019_collaborative_member_polls.sql` permite que un miembro aprobado edite el título y las opciones de una postulación abierta, y agregue opciones con enlaces. Los votos se conservan al editar y el historial muestra quién hizo cada cambio. La migración `020_delete_member_polls.sql` permite eliminar una postulación abierta con sus opciones, historial y votos.
 
+### Película al azar
+
+En **Pendientes por programar**, cualquier miembro activo puede proponer un horario en **Película al azar**. La ronda elige hasta 10 películas pendientes y todos tiran una vez del mismo grupo. Al finalizar, se programa la película que más salió. Si hay empate se sortea entre las empatadas. Si la ronda llega a la hora propuesta sin cerrarse, termina sin ganadora.
+
+1. Aplica `029_movie_gacha.sql` y `030_movie_gacha_scheduler.sql` en Supabase antes de publicar el frontend.
+2. En **Vault**, crea el secreto `MOVIE_GACHA_PROJECT_URL` con la URL base de ese proyecto de Supabase. Genera un valor aleatorio y guárdalo como `MOVIE_GACHA_JOB_KEY` tanto en **Vault** como en los **Secrets** de Edge Functions.
+3. Despliega la función desde el repo. La función comprueba la sesión de los miembros y autentica por separado el trabajo programado con `MOVIE_GACHA_JOB_KEY`.
+
+   ```powershell
+   supabase functions deploy notify-movie-gacha --project-ref TU_PROJECT_REF --no-verify-jwt
+   ```
+
+El gacha usa el mismo bot y canal de las votaciones de fecha, con mención a `@guild`. El trabajo `emperium-movie-gacha-notices` se ejecuta cada minuto para cerrar rondas vencidas y enviar avisos pendientes. [Programar Edge Functions en Supabase](https://supabase.com/docs/guides/functions/schedule-functions)
+
 1. En GitHub, guarda `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Settings → Secrets and variables → Actions → Variables → Repository variables**.
 2. En **Settings → Pages**, elige **GitHub Actions** como fuente. Cada push a `main` inicia **Publicar Emperium en GitHub Pages**. También puedes lanzar el flujo manualmente desde **Actions**.
 3. En **Supabase → Authentication → URL Configuration**, configura la URL del sitio y las rutas de retorno de autenticación que uses.
