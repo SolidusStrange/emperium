@@ -33,6 +33,7 @@ import {
   UserRound,
   Plus,
   RefreshCw,
+  Star,
   ThumbsUp,
   Trash2,
   Users,
@@ -53,6 +54,7 @@ import BacklogEventCard from '../components/BacklogEventCard'
 import CategoryIcon from '../components/CategoryIcon'
 import CoordinationModal from '../components/CoordinationModal'
 import MovieGachaModal from '../components/MovieGachaModal'
+import MonthlyMember from '../components/MonthlyMember'
 import ProposalModal from '../components/ProposalModal'
 import ScheduleProposalModal from '../components/ScheduleProposalModal'
 import ScheduledEventModal from '../components/ScheduledEventModal'
@@ -305,7 +307,9 @@ function CalendarEventContent(arg: {
       title={arg.event.title + (voting ? ' · En votación' : watched ? ' · Realizada' : '')}>
       <div className="calendar-event__heading">
         {arg.timeText && <span className="calendar-event__time">{arg.timeText}</span>}
-        <CalendarDays size={12} />
+        {props.monthlyMemberPick === true
+          ? <span className="monthly-member-star" role="img" aria-label="Elección del miembro del mes" title="Elección del miembro del mes"><Star size={12} /></span>
+          : <CalendarDays size={12} />}
         <span className="calendar-event__title">{arg.event.title}</span>
         {watched && <span className="calendar-event__watched">Realizada</span>}
         {voting && <span className="calendar-event__vote-label">Votar</span>}
@@ -545,6 +549,7 @@ export default function CalendarPage() {
       extendedProps: {
         kind: 'scheduled',
         watched: completedIds.has(event.id),
+        monthlyMemberPick: event.monthly_member_pick,
         eventId: event.id,
         category: event.category,
         location: event.location,
@@ -844,7 +849,16 @@ export default function CalendarPage() {
           <h1>{monthTitle}</h1>
         </div>
 
-        <CalendarCountdown isAdmin={profile.role === 'admin'} />
+        <div className="calendar-topbar-spotlights">
+          <CalendarCountdown isAdmin={profile.role === 'admin'} />
+          <MonthlyMember key={today.slice(0, 7)} today={today} userId={user.id} isAdmin={profile.role === 'admin'}
+            members={data.members} movies={data.backlogEvents.filter((event) => event.category === 'movie')}
+            onScheduled={(eventId, startsAt) => {
+              selectMiniDate(santiagoDay(new Date(startsAt)))
+              setScheduledModalEventId(eventId)
+              void refreshData()
+            }} />
+        </div>
 
         <div className="agenda-topbar__actions">
           <Link to="/recomendaciones" className="agenda-secondary-button agenda-recommendations-trigger"

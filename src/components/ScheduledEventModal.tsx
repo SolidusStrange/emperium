@@ -250,6 +250,9 @@ export default function ScheduledEventModal({
               <h2 id={titleId}>{currentEvent.title}</h2>
               {episode && <p className="agenda-episode-detail">{episode}</p>}
               <div className="agenda-coord-hero__meta">
+                {currentEvent.monthly_member_pick && <span className="agenda-coord-pill monthly-member-label">
+                  <span className="monthly-member-star" aria-hidden="true">★</span> Elección del miembro del mes
+                </span>}
                 <span className="agenda-coord-pill is-confirmed">
                   <CalendarCheck2 size={11} />{' '}
                   {formatSantiagoOptionRange(

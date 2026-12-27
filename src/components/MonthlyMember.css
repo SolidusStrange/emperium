@@ -1,0 +1,50 @@
+.calendar-monthly-member, .calendar-monthly-member__display {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.calendar-monthly-member__display > img {
+  width: clamp(72px, 6vw, 115px);
+  aspect-ratio: 3;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+}
+
+.calendar-monthly-member__display div { display: grid; gap: 2px; }
+.calendar-monthly-member__display small { color: var(--agenda-muted); font-size: .64rem; }
+.calendar-monthly-member__display strong {
+  max-width: 9rem;
+  color: #f3bb66;
+  font-size: .9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-monthly-member__add,
+.calendar-monthly-member__pick {
+  white-space: nowrap;
+  font-size: .78rem;
+}
+
+.monthly-member-star {
+  color: #f3bb66;
+  fill: currentColor;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.monthly-member-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  color: #f3bb66;
+  font-size: .75rem;
+}
+
+@media (max-width: 540px) {
+  .calendar-monthly-member { flex-wrap: wrap; justify-content: center; }
+}

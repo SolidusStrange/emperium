@@ -99,7 +99,7 @@ La migración `019_collaborative_member_polls.sql` permite que un miembro aproba
 
 ### Película al azar
 
-En **Pendientes por programar**, cualquier miembro activo puede proponer un horario en **Película al azar**. La ronda elige hasta 10 películas pendientes y todos tiran una vez del mismo grupo. Al finalizar, se programa la película que más salió. Si hay empate se sortea entre las empatadas. Si la ronda llega a la hora propuesta sin cerrarse, termina sin ganadora.
+En **Pendientes por programar**, cualquier miembro activo puede proponer un horario en **Película al azar**. La ronda elige hasta 5 películas pendientes y todos tiran una vez del mismo grupo. Al finalizar, se programa la película que más salió. Si hay empate se sortea entre las empatadas. Si la ronda llega a la hora propuesta sin cerrarse, termina sin ganadora.
 
 1. Aplica `029_movie_gacha.sql` y `030_movie_gacha_scheduler.sql` en Supabase antes de publicar el frontend.
 2. En **Vault**, crea el secreto `MOVIE_GACHA_PROJECT_URL` con la URL base de ese proyecto de Supabase. Genera un valor aleatorio y guárdalo como `MOVIE_GACHA_JOB_KEY` tanto en **Vault** como en los **Secrets** de Edge Functions.
@@ -110,6 +110,10 @@ En **Pendientes por programar**, cualquier miembro activo puede proponer un hora
    ```
 
 El gacha usa el mismo bot y canal de las votaciones de fecha, con mención a `@guild`. El trabajo `emperium-movie-gacha-notices` se ejecuta cada minuto para cerrar rondas vencidas y enviar avisos pendientes. [Programar Edge Functions en Supabase](https://supabase.com/docs/guides/functions/schedule-functions)
+
+### Miembro de Emperium
+
+Aplica `031_monthly_member_and_gacha_pool.sql` antes de publicar el frontend. Al lado de la cuenta regresiva, un administrador puede elegir al miembro del mes y ajustar su foto. El miembro elegido puede programar directamente una película pendiente y esta queda marcada con una estrella. La elección se puede usar una vez por mes de Santiago.
 
 1. En GitHub, guarda `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Settings → Secrets and variables → Actions → Variables → Repository variables**.
 2. En **Settings → Pages**, elige **GitHub Actions** como fuente. Cada push a `main` inicia **Publicar Emperium en GitHub Pages**. También puedes lanzar el flujo manualmente desde **Actions**.

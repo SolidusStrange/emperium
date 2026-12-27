@@ -122,7 +122,7 @@ export default function MovieGachaModal({
       {warning && <p role="status" className="agenda-inline-message">{warning}</p>}
       {showForm && (board.can_start ? (
         <form className="agenda-modal__form" onSubmit={create}>
-          <p>Elige cuándo quieren ver la película. Se sorteará un grupo de hasta 10 películas pendientes para todos.</p>
+          <p>Elige cuándo quieren ver la película. Se sorteará un grupo de hasta 5 películas pendientes para todos.</p>
           <div className="agenda-modal__field">
             <label htmlFor={titleId + '-date'}>Fecha</label>
             <input id={titleId + '-date'} name="date" type="date" min={today} defaultValue={suggested.date} required disabled={busy} />

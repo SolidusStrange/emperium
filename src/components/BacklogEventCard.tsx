@@ -102,6 +102,7 @@ export default function BacklogEventCard({
         </div>
 
         <strong title={event.title}>{event.title}</strong>
+        {watched?.monthly_member_pick && <span className="monthly-member-label"><Star className="monthly-member-star" size={13} /> Elección del miembro del mes</span>}
 
         {event.description && (
           <p className="agenda-pending-card__description" title={event.description}>

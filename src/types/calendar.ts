@@ -107,6 +107,7 @@ export interface ScheduledEvent extends EventCatalogFields, EventEpisodeFields {
   scheduled_by: string | null
   coordination_status: CoordinationStatus
   discord_message_id: string | null
+  monthly_member_pick: boolean
 }
 
 export interface ActivityRating {

@@ -23,7 +23,11 @@ function throwIfError(error: { message: string } | null, operation: string) {
 }
 
 const SCHEDULED_FIELDS =
-  'id, title, status, description, category, genres, season_number, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, starts_at, ends_at, created_by, scheduled_by, coordination_status, discord_message_id'
+  'id, title, status, description, category, genres, season_number, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, starts_at, ends_at, created_by, scheduled_by, coordination_status, discord_message_id, monthly_pick:calendar_monthly_members!picked_event_id(month_start)'
+
+type ScheduledEventRow = Omit<ScheduledEvent, 'cover_url' | 'monthly_member_pick'> & {
+  monthly_pick: { month_start: string } | { month_start: string }[] | null
+}
 
 // Carga miembros activos, disponibilidad, eventos programados y bandeja de pendientes
 // dentro del rango visible del calendario.
@@ -81,15 +85,13 @@ export async function loadCalendarData(
   const availability = ((availabilityResult.data ?? []) as AvailabilitySlot[])
     .filter((slot) => memberIds.has(slot.user_id))
 
-  const rawScheduled = (scheduledResult.data ?? []) as Array<
-    Omit<ScheduledEvent, 'cover_url'>
-  >
+  const rawScheduled = (scheduledResult.data ?? []) as ScheduledEventRow[]
   const rawBacklog = (backlogResult.data ?? []) as Array<
     Omit<BacklogEvent, 'cover_url' | 'open_options_count' | 'unique_voters_count'>
   >
 
   const rawCompleted = (completedResult.data ?? []) as unknown as Array<
-    Omit<ScheduledEvent, 'cover_url'> & { event_ratings: CompletedActivity['ratings'] }
+    ScheduledEventRow & { event_ratings: CompletedActivity['ratings'] }
   >
   const coverPaths = [
     ...rawCompleted.map((event) => event.cover_path),
@@ -146,9 +148,10 @@ export async function loadCalendarData(
     }
   }
 
-  const withCover = (event: Omit<ScheduledEvent, 'cover_url'>): ScheduledEvent => ({
+  const withCover = ({ monthly_pick, ...event }: ScheduledEventRow): ScheduledEvent => ({
     ...event,
     cover_url: eventCoverUrl(event, coverMap),
+    monthly_member_pick: Array.isArray(monthly_pick) ? monthly_pick.length > 0 : Boolean(monthly_pick),
   })
   const completedActivities: CompletedActivity[] = rawCompleted.map(({ event_ratings, ...event }) => ({
     ...withCover(event), ratings: event_ratings ?? [],
