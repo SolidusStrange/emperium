@@ -6,15 +6,24 @@ export interface MonthlyMemberSettings {
   image_path: string | null
   used_at: string | null
   revision: string
+  movie_title?: string | null
 }
 
 const bucket = supabase.storage.from('calendar-monthly-member')
 
 export async function loadMonthlyMember(month: string): Promise<MonthlyMemberSettings | null> {
   const { data, error } = await supabase.from('calendar_monthly_members')
-    .select('month_start, member_id, image_path, used_at, revision').eq('month_start', month).maybeSingle()
+    .select('month_start, member_id, image_path, used_at, revision, picked:events!picked_event_id(title,status)').eq('month_start', month).maybeSingle()
   if (error) throw new Error('No se pudo cargar el miembro del mes.')
-  return data
+  if (!data?.member_id) return data
+  const { data: assignment, error: assignmentError } = await supabase.from('monthly_movie_assignments')
+    .select('movie:events!event_id(title,status)').eq('month_start', month).eq('member_id', data.member_id).maybeSingle()
+  if (assignmentError) throw new Error('No se pudo cargar la película destacada.')
+  const movieTitle = (value: { title: string; status: string } | { title: string; status: string }[] | null | undefined) => {
+    const movie = Array.isArray(value) ? value[0] : value
+    return movie?.status === 'approved' || movie?.status === 'completed' ? movie.title : null
+  }
+  return { ...data, movie_title: movieTitle(assignment?.movie) ?? movieTitle(data.picked) }
 }
 
 export async function loadMonthlyMemberImage(path: string) {

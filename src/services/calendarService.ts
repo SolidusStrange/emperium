@@ -23,10 +23,14 @@ function throwIfError(error: { message: string } | null, operation: string) {
 }
 
 const SCHEDULED_FIELDS =
-  'id, title, status, description, category, genres, season_number, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, starts_at, ends_at, created_by, scheduled_by, coordination_status, discord_message_id, monthly_pick:calendar_monthly_members!picked_event_id(month_start)'
+  'id, title, status, description, category, genres, season_number, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, starts_at, ends_at, created_by, scheduled_by, coordination_status, discord_message_id, monthly_pick:calendar_monthly_members!picked_event_id(month_start), monthly_feature:monthly_movie_assignments(member_id)'
+
+type MonthlyFeature = { member_id: string } | { member_id: string }[] | null
+const featuredMemberId = (feature: MonthlyFeature) => (Array.isArray(feature) ? feature[0] : feature)?.member_id ?? null
 
 type ScheduledEventRow = Omit<ScheduledEvent, 'cover_url' | 'monthly_member_pick'> & {
   monthly_pick: { month_start: string } | { month_start: string }[] | null
+  monthly_feature: MonthlyFeature
 }
 
 // Carga miembros activos, disponibilidad, eventos programados y bandeja de pendientes
@@ -61,7 +65,7 @@ export async function loadCalendarData(
       supabase
         .from('events')
         .select(
-          'id, title, description, category, genres, season_number, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, coordination_status, voting_closes_at, created_by, created_at',
+          'id, title, description, category, genres, season_number, episode_number, episode_total, cover_path, catalog_metadata, catalog_image_url, external_url, location, coordination_status, voting_closes_at, created_by, created_at, monthly_feature:monthly_movie_assignments(member_id)',
         )
         .eq('status', 'approved')
         .eq('schedule_state', 'unscheduled')
@@ -87,7 +91,7 @@ export async function loadCalendarData(
 
   const rawScheduled = (scheduledResult.data ?? []) as ScheduledEventRow[]
   const rawBacklog = (backlogResult.data ?? []) as Array<
-    Omit<BacklogEvent, 'cover_url' | 'open_options_count' | 'unique_voters_count'>
+    Omit<BacklogEvent, 'cover_url' | 'open_options_count' | 'unique_voters_count'> & { monthly_feature: MonthlyFeature }
   >
 
   const rawCompleted = (completedResult.data ?? []) as unknown as Array<
@@ -148,10 +152,11 @@ export async function loadCalendarData(
     }
   }
 
-  const withCover = ({ monthly_pick, ...event }: ScheduledEventRow): ScheduledEvent => ({
+  const withCover = ({ monthly_pick, monthly_feature, ...event }: ScheduledEventRow): ScheduledEvent => ({
     ...event,
     cover_url: eventCoverUrl(event, coverMap),
-    monthly_member_pick: Array.isArray(monthly_pick) ? monthly_pick.length > 0 : Boolean(monthly_pick),
+    monthly_member_pick: Boolean(featuredMemberId(monthly_feature)) || (Array.isArray(monthly_pick) ? monthly_pick.length > 0 : Boolean(monthly_pick)),
+    monthly_feature_member_id: featuredMemberId(monthly_feature),
   })
   const completedActivities: CompletedActivity[] = rawCompleted.map(({ event_ratings, ...event }) => ({
     ...withCover(event), ratings: event_ratings ?? [],
@@ -164,11 +169,12 @@ export async function loadCalendarData(
   }
   const scheduledEvents = [...eventsById.values()]
 
-  const backlogEvents: BacklogEvent[] = rawBacklog.map((event) => ({
+  const backlogEvents: BacklogEvent[] = rawBacklog.map(({ monthly_feature, ...event }) => ({
     ...event,
     cover_url: eventCoverUrl(event, coverMap),
     open_options_count: openOptionsCountByEvent.get(event.id) ?? 0,
     unique_voters_count: votersByEvent.get(event.id)?.size ?? 0,
+    monthly_feature_member_id: featuredMemberId(monthly_feature),
   }))
 
   return {

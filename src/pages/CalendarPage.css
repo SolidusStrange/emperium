@@ -800,7 +800,6 @@
   border: 1px solid var(--agenda-border-strong);
   border-radius: 10px;
   background: var(--agenda-selection);
-  cursor: grab;
   transition: border-color 0.15s, transform 0.15s;
 }
 
@@ -808,15 +807,30 @@
   border-color: var(--agenda-border-strong);
 }
 
-.agenda-pending-card:active {
-  cursor: grabbing;
-}
-
-/* Espejo visual generado por FullCalendar Draggable mientras se arrastra la tarjeta. */
-.fc-event-dragging.agenda-pending-card {
+/* Espejo visual de la portada al arrastrarla al calendario. */
+.fc-event-dragging.agenda-pending-card__calendar-drag {
   opacity: 0.92;
   box-shadow: 0 18px 40px rgb(0 0 0 / .32);
   border-color: var(--agenda-blue);
+}
+
+.agenda-pending-card__cover-frame { position: relative; display: grid; min-height: 78px; }
+.agenda-pending-card__calendar-drag, .agenda-pending-card__drag-hint { cursor: grab; }
+.agenda-pending-card__calendar-drag:active, .agenda-pending-card__drag-hint:active { cursor: grabbing; }
+.agenda-pending-card--sorting { opacity: .45; }
+.agenda-pending-card__star-ribbon {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  display: grid;
+  place-items: start center;
+  width: 24px;
+  height: 32px;
+  padding-top: 5px;
+  background: #f3bb66;
+  color: #2c1d0e;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 81%, 0 100%);
+  pointer-events: none;
 }
 
 /* Portada real desde Storage o placeholder de categoría. */
@@ -895,7 +909,17 @@
   color: var(--agenda-muted);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  touch-action: none;
 }
+
+.agenda-pending-card__drag-hint:hover { background: var(--agenda-hover); }
+.agenda-monthly-assignment-toggle { display: flex; align-items: center; gap: .5rem; }
+.agenda-monthly-assignment-toggle input { width: auto; accent-color: #f3bb66; }
 
 .agenda-pending-card__category {
   color: var(--agenda-accent-soft);

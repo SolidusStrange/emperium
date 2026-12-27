@@ -43,33 +43,41 @@ import {
 } from '../lib/imageProcessing'
 import {
   createProposal,
+  editProposal,
   findDuplicateProposal,
   type CreatedProposalResult,
 } from '../services/proposalService'
-import type { EventCategory } from '../types/calendar'
+import type { BacklogEvent, CalendarMember, EventCategory } from '../types/calendar'
 
 interface ProposalModalProps {
   open: boolean
   onClose: () => void
   onCreated: (created: CreatedProposalResult) => void
+  editing?: BacklogEvent | null
+  adminMembers?: CalendarMember[]
 }
 
 export default function ProposalModal({
   open,
   onClose,
   onCreated,
+  editing,
+  adminMembers,
 }: ProposalModalProps) {
   const titleId = useId()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const previewUrlRef = useRef<string | null>(null)
 
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [genres, setGenres] = useState('')
-  const [category, setCategory] = useState<EventCategory>('movie')
-  const [seasonNumber, setSeasonNumber] = useState('')
-  const [episodeNumber, setEpisodeNumber] = useState('')
-  const [episodeTotal, setEpisodeTotal] = useState('')
+  const [title, setTitle] = useState(editing?.title ?? '')
+  const [description, setDescription] = useState(editing?.description ?? '')
+  const [genres, setGenres] = useState((editing?.genres ?? editing?.catalog_metadata?.genres)?.join(', ') ?? '')
+  const [category, setCategory] = useState<EventCategory>(editing?.category ?? 'movie')
+  const [seasonNumber, setSeasonNumber] = useState(editing?.season_number?.toString() ?? '')
+  const [episodeNumber, setEpisodeNumber] = useState(editing?.episode_number?.toString() ?? '')
+  const [episodeTotal, setEpisodeTotal] = useState(editing?.episode_total?.toString() ?? '')
+  const [monthlyMemberId, setMonthlyMemberId] = useState(editing?.monthly_feature_member_id ?? '')
+  const [isMonthlyPick, setIsMonthlyPick] = useState(Boolean(editing?.monthly_feature_member_id))
+  const [keepExistingCover, setKeepExistingCover] = useState(true)
   const episodesEnabled = hasEpisodes(category)
   const episodes = {
     season_number: episodesEnabled && seasonNumber ? Number(seasonNumber) : null,
@@ -79,7 +87,7 @@ export default function ProposalModal({
   const episode = episodeLabel(episodes)
   const [catalogItem, setCatalogItem] = useState<CatalogItem | null>(null)
   const [useCatalogImage, setUseCatalogImage] = useState(true)
-  const [externalUrl, setExternalUrl] = useState('')
+  const [externalUrl, setExternalUrl] = useState(editing?.external_url ?? '')
   const [coverImage, setCoverImage] = useState<ProcessedCoverImage | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [processingImage, setProcessingImage] = useState(false)
@@ -90,6 +98,8 @@ export default function ProposalModal({
     title.trim(), category, episodes.season_number, episodes.episode_number, catalogItem?.provider, catalogItem?.externalId,
   ])
   const duplicateWarning = duplicate?.key === duplicateKey ? duplicate : null
+  const originalDescription = editing?.description?.trim() ?? ''
+  const keepsOldDescription = Boolean(editing && description.trim() === originalDescription)
   const [errorMessage, setErrorMessage] = useState('')
 
   const clearPreviewUrl = () => {
@@ -152,10 +162,11 @@ export default function ProposalModal({
   const isBusy = checkingDuplicate || submitting || processingImage
   const catalogKind = category === 'movie' || category === 'game' || episodesEnabled ? category : null
   const catalogImage = useCatalogImage ? catalogItem?.imageUrl : undefined
-  const displayImage = previewUrl ?? catalogImage
+  const displayImage = previewUrl ?? catalogImage ?? (keepExistingCover ? editing?.cover_url : undefined)
 
   function applyCatalogItem(item: CatalogItem) {
     setCatalogItem(item)
+    setKeepExistingCover(false)
     setGenres(item.genres?.join(', ') ?? '')
     setUseCatalogImage(true)
     setTitle(item.title.slice(0, PROPOSAL_TITLE_MAX_LENGTH))
@@ -202,7 +213,10 @@ export default function ProposalModal({
 
   function handleRemoveImage() {
     if (isBusy) return
-    if (!previewUrl) setUseCatalogImage(false)
+    if (!previewUrl) {
+      setUseCatalogImage(false)
+      setKeepExistingCover(false)
+    }
     clearPreviewUrl()
     setCoverImage(null)
     if (fileInputRef.current) {
@@ -227,7 +241,7 @@ export default function ProposalModal({
     }
 
     if (
-      cleanDescription.length < PROPOSAL_DESCRIPTION_MIN_LENGTH ||
+      (!keepsOldDescription && cleanDescription.length < PROPOSAL_DESCRIPTION_MIN_LENGTH) ||
       cleanDescription.length > PROPOSAL_DESCRIPTION_MAX_LENGTH
     ) {
       setErrorMessage(
@@ -245,7 +259,7 @@ export default function ProposalModal({
     if (!duplicateWarning) {
       setCheckingDuplicate(true)
       try {
-        const match = await findDuplicateProposal({ title: cleanTitle, category, ...episodes, catalogItem })
+        const match = await findDuplicateProposal({ title: cleanTitle, category, ...episodes, catalogItem }, editing?.id)
         if (match) {
           setDuplicate({ key: duplicateKey, ...match })
           return
@@ -260,7 +274,7 @@ export default function ProposalModal({
 
     setSubmitting(true)
     try {
-      const result = await createProposal({
+      const input = {
         title: cleanTitle,
         description: cleanDescription,
         category,
@@ -270,7 +284,10 @@ export default function ProposalModal({
         coverImage,
         catalogItem,
         useCatalogImage,
-      })
+      }
+      const result = editing
+        ? await editProposal(editing, input, keepExistingCover, adminMembers && category === 'movie' && isMonthlyPick ? monthlyMemberId : null)
+        : await createProposal(input)
 
       resetForm()
       onCreated(result)
@@ -303,11 +320,8 @@ export default function ProposalModal({
       >
         <header className="agenda-modal__header">
           <div>
-            <p className="agenda-eyebrow">NUEVA PROPUESTA</p>
-            <h2 id={titleId}>Añadir sugerencia</h2>
-            <p>
-              Tu propuesta aparecerá en la bandeja para que el grupo pueda programarla.
-            </p>
+            <h2 id={titleId}>{editing ? 'Editar sugerencia' : 'Añadir sugerencia'}</h2>
+            {!editing && <p>Tu propuesta aparecerá en la bandeja para que el grupo pueda programarla.</p>}
           </div>
           <button
             type="button"
@@ -355,6 +369,24 @@ export default function ProposalModal({
           {catalogKind && (
             <CatalogPicker key={catalogKind} kind={catalogKind} selection={catalogItem}
               disabled={isBusy} onSelect={applyCatalogItem} onClear={() => setCatalogItem(null)} />
+          )}
+
+          {editing && adminMembers && category === 'movie' && (
+            <div className="agenda-modal__field">
+              <label className="agenda-monthly-assignment-toggle">
+                <input type="checkbox" checked={isMonthlyPick} disabled={isBusy}
+                  onChange={(event) => setIsMonthlyPick(event.target.checked)} />
+                Película del miembro del mes
+              </label>
+              {isMonthlyPick && <>
+                <label htmlFor={titleId + '-member'}>Miembro de Emperium</label>
+                <select id={titleId + '-member'} value={monthlyMemberId} required disabled={isBusy}
+                  onChange={(event) => setMonthlyMemberId(event.target.value)}>
+                  <option value="">Elige un miembro</option>
+                  {adminMembers.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}
+                </select>
+              </>}
+            </div>
           )}
 
           <label className="agenda-modal__field">
@@ -418,7 +450,7 @@ export default function ProposalModal({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               disabled={isBusy}
-              required
+              required={!keepsOldDescription}
             />
           </div>
 
@@ -465,7 +497,7 @@ export default function ProposalModal({
               <div className="agenda-cover-preview">
                 <img src={displayImage} alt="Vista previa de la portada" />
                 <div className="agenda-cover-preview__meta">
-                  <strong>{coverImage ? 'Portada lista para subir' : 'Portada del catálogo'}</strong>
+                  <strong>{coverImage ? 'Portada lista para subir' : catalogImage ? 'Portada del catálogo' : 'Portada actual'}</strong>
                   {coverImage && (
                     <span>
                       {coverImage.extension.toUpperCase()} · {coverImage.width}×{coverImage.height} px
@@ -544,12 +576,12 @@ export default function ProposalModal({
               {submitting
                 ? coverImage
                   ? 'Subiendo portada y guardando...'
-                  : 'Enviando sugerencia...'
+                  : 'Guardando sugerencia…'
                 : processingImage
                   ? 'Comprimiendo imagen...'
                   : checkingDuplicate
                     ? 'Buscando coincidencias…'
-                    : duplicateWarning ? 'Enviar de todos modos' : 'Enviar sugerencia'}
+                    : duplicateWarning ? 'Guardar de todos modos' : editing ? 'Guardar cambios' : 'Enviar sugerencia'}
             </button>
           </footer>
         </form>

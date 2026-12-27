@@ -165,13 +165,14 @@ function MonthlyMoviePicker({ movies, today, onClose, onScheduled }: {
   </dialog>
 }
 
-export default function MonthlyMember({ today, userId, isAdmin, members, movies, onScheduled }: {
+export default function MonthlyMember({ today, userId, isAdmin, members, movies, onScheduled, refreshKey }: {
   today: string
   userId: string
   isAdmin: boolean
   members: CalendarMember[]
   movies: BacklogEvent[]
   onScheduled: (eventId: string, startsAt: string) => void
+  refreshKey: number
 }) {
   const month = today.slice(0, 7) + '-01'
   const [settings, setSettings] = useState<MonthlyMemberSettings | null>()
@@ -188,7 +189,7 @@ export default function MonthlyMember({ today, userId, isAdmin, members, movies,
     refresh()
     window.addEventListener('focus', refresh)
     return () => { active = false; window.removeEventListener('focus', refresh) }
-  }, [month])
+  }, [month, refreshKey])
 
   useEffect(() => {
     if (!path) return
@@ -205,8 +206,16 @@ export default function MonthlyMember({ today, userId, isAdmin, members, movies,
 
   return <div className="calendar-monthly-member">
     {member && <div className="calendar-monthly-member__display">
-      {imageUrl ? <img src={imageUrl} alt="" /> : <MemberAvatar member={member} />}
-      <div><small>Miembro de Emperium</small><strong>{member.display_name}</strong></div>
+      <div className="calendar-monthly-member__photo">
+        {imageUrl ? <img src={imageUrl} alt="" /> : <MemberAvatar member={member} />}
+      </div>
+      <div className="calendar-monthly-member__caption">
+        <small>Miembro de Emperium</small>
+        <strong>{member.display_name}</strong>
+        {current?.movie_title && <small className="calendar-monthly-member__movie" title={current.movie_title}>
+          <Star className="monthly-member-star" size={11} /> {current.movie_title}
+        </small>}
+      </div>
     </div>}
     {isAdmin && <button type="button"
       className={member ? 'agenda-icon-button' : 'agenda-secondary-button calendar-monthly-member__add'}
@@ -217,11 +226,18 @@ export default function MonthlyMember({ today, userId, isAdmin, members, movies,
     {member?.id === userId && !current?.used_at && <button type="button" className="agenda-gacha-button calendar-monthly-member__pick"
       onClick={() => setEditor('movie')} title="Elegir mi película"><Star size={15} /><span>Elegir mi película</span></button>}
     {isAdmin && editor === 'member' && <MonthlyMemberEditor month={month} current={current} imageUrl={imageUrl} members={members}
-      onClose={() => setEditor(null)} onSaved={(saved) => { setSettings(saved); setEditor(null) }} />}
+      onClose={() => setEditor(null)} onSaved={(saved) => {
+        setSettings(saved)
+        setEditor(null)
+        void loadMonthlyMember(month).then(setSettings).catch(() => {})
+      }} />}
     {member?.id === userId && editor === 'movie' && <MonthlyMoviePicker today={today} movies={movies}
       onClose={() => setEditor(null)} onScheduled={(id, start) => {
         setEditor(null)
-        setSettings((previous) => previous ? { ...previous, used_at: new Date().toISOString() } : previous)
+        setSettings((previous) => previous ? {
+          ...previous, used_at: new Date().toISOString(),
+          movie_title: previous.movie_title ?? movies.find((movie) => movie.id === id)?.title,
+        } : previous)
         onScheduled(id, start)
       }} />}
   </div>

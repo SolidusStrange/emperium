@@ -115,6 +115,8 @@ El gacha usa el mismo bot y canal de las votaciones de fecha, con mención a `@g
 
 Aplica `031_monthly_member_and_gacha_pool.sql` antes de publicar el frontend. Al lado de la cuenta regresiva, un administrador puede elegir al miembro del mes y ajustar su foto. El miembro elegido puede programar directamente una película pendiente y esta queda marcada con una estrella. La elección se puede usar una vez por mes de Santiago.
 
+Aplica también `032_edit_pending_proposals.sql` para que el autor o un administrador editen sugerencias pendientes. El administrador puede marcar una película para un miembro. Si es el miembro destacado del mes, el título aparece debajo de su nombre. El tirador de cada tarjeta cambia el orden de la bandeja en el navegador y la portada se puede arrastrar al calendario.
+
 1. En GitHub, guarda `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Settings → Secrets and variables → Actions → Variables → Repository variables**.
 2. En **Settings → Pages**, elige **GitHub Actions** como fuente. Cada push a `main` inicia **Publicar Emperium en GitHub Pages**. También puedes lanzar el flujo manualmente desde **Actions**.
 3. En **Supabase → Authentication → URL Configuration**, configura la URL del sitio y las rutas de retorno de autenticación que uses.

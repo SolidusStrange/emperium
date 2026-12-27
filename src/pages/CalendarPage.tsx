@@ -55,6 +55,7 @@ import CategoryIcon from '../components/CategoryIcon'
 import CoordinationModal from '../components/CoordinationModal'
 import MovieGachaModal from '../components/MovieGachaModal'
 import MonthlyMember from '../components/MonthlyMember'
+import PendingProposalList from '../components/PendingProposalList'
 import ProposalModal from '../components/ProposalModal'
 import ScheduleProposalModal from '../components/ScheduleProposalModal'
 import ScheduledEventModal from '../components/ScheduledEventModal'
@@ -382,6 +383,9 @@ export default function CalendarPage() {
   const [note, setNote] = useState('')
   const [savingAvailability, setSavingAvailability] = useState(false)
   const [proposalModalOpen, setProposalModalOpen] = useState(false)
+  const [editingProposal, setEditingProposal] = useState<BacklogEvent | null>(null)
+  const [monthlyFeatureVersion, setMonthlyFeatureVersion] = useState(0)
+  const [proposalOrder, setProposalOrder] = useState<{ key: string; ids: string[] }>()
   const [proposalSuccessMessage, setProposalSuccessMessage] = useState('')
   const [proposalError, setProposalError] = useState('')
   const [removingProposalId, setRemovingProposalId] = useState<string | null>(null)
@@ -463,7 +467,7 @@ export default function CalendarPage() {
     if (!trayEl) return
 
     const draggable = new Draggable(trayEl, {
-      itemSelector: '.agenda-pending-card[data-event-id]',
+      itemSelector: '.agenda-pending-card__calendar-drag[data-event-id]',
       minDistance: 8,
       eventData: (el) => ({
         title: el.dataset.eventTitle ?? 'Actividad',
@@ -796,7 +800,8 @@ export default function CalendarPage() {
   }
 
   function handleProposalCreated(created: CreatedProposalResult) {
-    setProposalSuccessMessage('Sugerencia «' + created.title + '» publicada en la bandeja.')
+    setProposalSuccessMessage('Sugerencia «' + created.title + (editingProposal ? '» actualizada.' : '» publicada en la bandeja.'))
+    if (editingProposal) setMonthlyFeatureVersion((version) => version + 1)
     void refreshData()
   }
 
@@ -807,6 +812,7 @@ export default function CalendarPage() {
     setProposalSuccessMessage('')
     try {
       await removeProposal(event.id)
+      setMonthlyFeatureVersion((version) => version + 1)
       setProposalSuccessMessage('Sugerencia eliminada de la bandeja.')
       await refreshData()
     } catch (error) {
@@ -826,7 +832,28 @@ export default function CalendarPage() {
     [...pendingByCategory, ...historyByCategory].flatMap(genresFor),
   )
   const selectedGenre = genreChoices.some((genre) => genreKey(genre) === activityGenre) ? activityGenre : ''
-  const pendingActivities = pendingByCategory.filter((event) => matchesGenre(genresFor(event), selectedGenre))
+  const orderKey = 'emperium-pending-order:' + user.id
+  let savedOrder = proposalOrder?.key === orderKey ? proposalOrder.ids : []
+  if (proposalOrder?.key !== orderKey) {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(orderKey) ?? '[]')
+      if (Array.isArray(stored)) savedOrder = stored.filter((id): id is string => typeof id === 'string')
+    } catch { /* El navegador puede bloquear el almacenamiento local. */ }
+  }
+  const orderById = new Map(savedOrder.map((id, index) => [id, index]))
+  const orderedBacklog = [...data.backlogEvents].sort((a, b) => (orderById.get(a.id) ?? -1) - (orderById.get(b.id) ?? -1))
+  const pendingActivities = orderedBacklog.filter((event) => matchesCategory(event) && matchesGenre(genresFor(event), selectedGenre))
+  function reorderPending(from: number, to: number) {
+    if (from === to || !pendingActivities[from] || !pendingActivities[to]) return
+    const visible = pendingActivities.map(({ id }) => id)
+    const visibleSet = new Set(visible)
+    const [moved] = visible.splice(from, 1)
+    visible.splice(to, 0, moved)
+    let index = 0
+    const ids = orderedBacklog.map(({ id }) => visibleSet.has(id) ? visible[index++] : id)
+    setProposalOrder({ key: orderKey, ids })
+    try { localStorage.setItem(orderKey, JSON.stringify(ids)) } catch { /* Conserva el orden en la vista actual. */ }
+  }
   const activityHistory = historyByCategory.filter((event) => matchesGenre(genresFor(event), selectedGenre))
 
   return (
@@ -852,6 +879,7 @@ export default function CalendarPage() {
         <div className="calendar-topbar-spotlights">
           <CalendarCountdown isAdmin={profile.role === 'admin'} />
           <MonthlyMember key={today.slice(0, 7)} today={today} userId={user.id} isAdmin={profile.role === 'admin'}
+            refreshKey={monthlyFeatureVersion}
             members={data.members} movies={data.backlogEvents.filter((event) => event.category === 'movie')}
             onScheduled={(eventId, startsAt) => {
               selectMiniDate(santiagoDay(new Date(startsAt)))
@@ -1190,7 +1218,7 @@ export default function CalendarPage() {
           <div>
             <h2>Pendientes por programar</h2>
             <p>
-              Arrastra una sugerencia al día que quieras o pulsa «Programar» para elegir una fecha.
+              Arrastra la portada a un día del calendario o pulsa «Programar» para elegir una fecha.
             </p>
           </div>
           <div className="agenda-pending-heading__actions">
@@ -1206,6 +1234,7 @@ export default function CalendarPage() {
               className="agenda-suggest-button"
               onClick={() => {
                 setProposalSuccessMessage('')
+                setEditingProposal(null)
                 setProposalModalOpen(true)
               }}
             >
@@ -1252,8 +1281,8 @@ export default function CalendarPage() {
             </span>
           </div>
         ) : (
-          <div className="agenda-pending-list">
-            {pendingActivities.map((event) => (
+          <PendingProposalList onReorder={reorderPending}>
+            {pendingActivities.map((event, index) => (
               <BacklogEventCard
                 key={event.id}
                 event={event}
@@ -1261,10 +1290,16 @@ export default function CalendarPage() {
                 currentUserId={user.id}
                 onAction={() => openSchedule(event)}
                 onRemove={() => void handleRemoveProposal(event)}
+                onMove={(offset) => reorderPending(index, index + offset)}
+                onEdit={profile.role === 'admin' || event.created_by === user.id ? () => {
+                  setEditingProposal(event)
+                  setProposalModalOpen(true)
+                } : undefined}
+                featuredMemberName={event.monthly_feature_member_id ? membersById.get(event.monthly_feature_member_id)?.display_name : undefined}
                 removing={removingProposalId === event.id}
               />
             ))}
-          </div>
+          </PendingProposalList>
         )}
         <section className="agenda-movie-history" aria-labelledby="activity-history-title">
           <h2 id="activity-history-title">Actividades realizadas</h2>
@@ -1276,6 +1311,7 @@ export default function CalendarPage() {
             <div className="agenda-pending-list">
               {activityHistory.map((activity) => (
                 <BacklogEventCard key={activity.id} event={activity} currentUserId={user.id}
+                  featuredMemberName={activity.monthly_feature_member_id ? membersById.get(activity.monthly_feature_member_id)?.display_name : undefined}
                   creator={activity.created_by ? membersById.get(activity.created_by) : undefined}
                   membersById={membersById} onRate={() => setRatingEventId(activity.id)}
                   onAction={() => setScheduledModalEventId(activity.id)} />
@@ -1298,8 +1334,11 @@ export default function CalendarPage() {
       />}
 
       <ProposalModal
+        key={editingProposal?.id ?? 'new-proposal'}
         open={proposalModalOpen}
-        onClose={() => setProposalModalOpen(false)}
+        editing={editingProposal}
+        adminMembers={profile.role === 'admin' ? data.members : undefined}
+        onClose={() => { setProposalModalOpen(false); setEditingProposal(null) }}
         onCreated={handleProposalCreated}
       />
 

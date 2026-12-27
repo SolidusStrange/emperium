@@ -15,7 +15,7 @@ import {
 import type { ProcessedCoverImage } from '../lib/imageProcessing'
 import { supabase } from '../lib/supabase'
 import { isCatalogImage, type CatalogItem, type CatalogMetadata } from '../../supabase/functions/_shared/catalog-types'
-import type { EventCategory, EventEpisodeFields } from '../types/calendar'
+import type { BacklogEvent, EventCategory, EventEpisodeFields } from '../types/calendar'
 
 export const EVENT_COVERS_BUCKET = 'event-covers'
 const SIGNED_URL_TTL_SECONDS = 3600
@@ -99,6 +99,7 @@ function normalizeProposalTitle(title: string): string {
 
 export async function findDuplicateProposal(
   input: Pick<CreateProposalInput, 'title' | 'category' | 'catalogItem' | 'season_number' | 'episode_number'>,
+  excludeEventId?: string,
 ) {
   const title = normalizeProposalTitle(input.title)
   const item = input.catalogItem
@@ -106,7 +107,7 @@ export async function findDuplicateProposal(
 
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase.from('events')
-      .select('title, status, schedule_state, ends_at, season_number, episode_number, catalog_metadata')
+      .select('id, title, status, schedule_state, ends_at, season_number, episode_number, catalog_metadata')
       .eq('category', input.category)
       .in('status', ['approved', 'completed'])
       .order('id')
@@ -115,6 +116,7 @@ export async function findDuplicateProposal(
     if (error) throw new Error('No se pudo comprobar si la actividad ya existe. Intenta nuevamente.')
 
     const match = data.find((event) => {
+      if (excludeEventId && event.id === excludeEventId) return false
       const sameEpisode = (event.episode_number ?? null) === input.episode_number
       const sameSeason = event.season_number == null || input.season_number === null || event.season_number === input.season_number
       const sameCatalogItem = item && event.catalog_metadata?.provider === item.provider
@@ -130,6 +132,50 @@ export async function findDuplicateProposal(
     }
     if (data.length < pageSize) return null
   }
+}
+
+function proposalCatalog(item: CatalogItem) {
+  return {
+    provider: item.provider, externalId: item.externalId, originalTitle: item.originalTitle,
+    releaseDate: item.releaseDate, genres: item.genres, runtime: item.runtime,
+    developer: item.developer, publisher: item.publisher, platforms: item.platforms,
+    imdbId: item.imdbId, backdropUrl: item.backdropUrl,
+  }
+}
+
+export async function editProposal(
+  event: BacklogEvent, input: CreateProposalInput, keepExistingCover: boolean, monthlyMemberId: string | null,
+): Promise<CreatedProposalResult> {
+  const { data: authData, error: authError } = await supabase.auth.getUser()
+  if (authError || !authData.user) throw new Error('Inicia sesión nuevamente.')
+  const bucket = supabase.storage.from(EVENT_COVERS_BUCKET)
+  const newPath = input.coverImage ? buildCoverObjectPath(authData.user.id, event.id, input.coverImage.extension) : null
+  if (newPath && input.coverImage) {
+    const { error } = await bucket.upload(newPath, input.coverImage.blob, { contentType: input.coverImage.mimeType, cacheControl: '3600' })
+    if (error) throw new Error('No se pudo subir la portada.')
+  }
+  const coverPath = newPath ?? (keepExistingCover ? event.cover_path : null)
+  const item = input.catalogItem
+  const catalog = item ? proposalCatalog(item) : input.category === event.category ? event.catalog_metadata : null
+  const catalogImage = item?.imageUrl ?? (item ? null : event.catalog_image_url)
+  const { error } = await supabase.rpc('agenda_edit_pending_proposal', {
+    p_event_id: event.id,
+    p_monthly_member_id: monthlyMemberId,
+    p_changes: {
+      title: input.title, description: input.description, category: input.category, genres: input.genres,
+      season_number: input.season_number, episode_number: input.episode_number, episode_total: input.episode_total,
+      external_url: input.externalUrl, cover_path: coverPath, catalog_metadata: catalog,
+      catalog_image_url: input.useCatalogImage && isCatalogImage(catalog?.provider, catalogImage) ? catalogImage : null,
+    },
+  })
+  if (error) {
+    if (newPath) {
+      const current = await supabase.from('events').select('cover_path').eq('id', event.id).maybeSingle()
+      if (!current.error && current.data?.cover_path !== newPath) await bucket.remove([newPath])
+    }
+    throw new Error(error.message)
+  }
+  return { id: event.id, title: input.title, coverPath }
 }
 
 // Prepara la fila y la portada en privado antes de publicar en la bandeja.
@@ -181,12 +227,7 @@ export async function createProposal(
 
   const userId = authData.user.id
   const item = input.catalogItem
-  const catalog = item ? {
-    provider: item.provider, externalId: item.externalId, originalTitle: item.originalTitle,
-    releaseDate: item.releaseDate, genres: item.genres, runtime: item.runtime,
-    developer: item.developer, publisher: item.publisher, platforms: item.platforms,
-    imdbId: item.imdbId, backdropUrl: item.backdropUrl,
-  } : null
+  const catalog = item ? proposalCatalog(item) : null
 
   const { data: insertedEvent, error: insertError } = await supabase
     .from('events')

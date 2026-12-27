@@ -6,6 +6,9 @@
   min-width: 0;
 }
 .calendar-topbar-spotlights {
+  --spotlight-image-width: clamp(92px, 10vw, 174px);
+  --spotlight-label-size: .65rem;
+  --spotlight-value-size: clamp(.85rem, 1.1vw, 1.05rem);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -21,7 +24,7 @@
   gap: var(--space-sm);
 }
 .calendar-countdown__display img, .calendar-countdown__placeholder {
-  width: clamp(92px, 10vw, 174px);
+  width: var(--spotlight-image-width);
   aspect-ratio: 3;
   object-fit: cover;
   border-radius: var(--radius-control);
@@ -39,8 +42,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.calendar-countdown__clock time { font-size: .65rem; color: var(--agenda-muted); }
-.calendar-countdown__clock strong { font-size: clamp(.85rem, 1.1vw, 1.05rem); color: var(--agenda-accent-soft); }
+.calendar-countdown__clock time { font-size: var(--spotlight-label-size); color: var(--agenda-muted); }
+.calendar-countdown__clock strong { font-size: var(--spotlight-value-size); color: var(--agenda-accent-soft); }
 .calendar-countdown__preview { width: 100%; aspect-ratio: 3; object-fit: cover; border-radius: var(--radius-control); }
 .calendar-countdown__actions { flex-wrap: wrap; }
 .avatar-crop__viewport.is-wide { width: 100%; aspect-ratio: 3; border-radius: var(--radius-control); }

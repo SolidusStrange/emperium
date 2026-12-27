@@ -108,6 +108,7 @@ export interface ScheduledEvent extends EventCatalogFields, EventEpisodeFields {
   coordination_status: CoordinationStatus
   discord_message_id: string | null
   monthly_member_pick: boolean
+  monthly_feature_member_id?: string | null
 }
 
 export interface ActivityRating {
@@ -140,6 +141,7 @@ export interface BacklogEvent extends EventCatalogFields, EventEpisodeFields {
   created_at: string
   open_options_count: number
   unique_voters_count: number
+  monthly_feature_member_id?: string | null
 }
 
 export interface ProposalAuthor {

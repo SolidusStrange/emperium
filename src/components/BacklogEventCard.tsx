@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react'
-import { CalendarPlus, ExternalLink, GripVertical, MessageSquare, Star, Trash2 } from 'lucide-react'
+import { CalendarPlus, ExternalLink, GripVertical, MessageSquare, Pencil, Star, Trash2 } from 'lucide-react'
 
 import MemberIdentity, { MemberAvatar } from './MemberIdentity'
 import CategoryIcon from './CategoryIcon'
@@ -25,6 +25,9 @@ interface BacklogEventCardProps {
   currentUserId: string
   onAction: () => void
   onRemove?: () => void
+  onEdit?: () => void
+  onMove?: (offset: -1 | 1) => void
+  featuredMemberName?: string
   onRate?: () => void
   membersById?: ReadonlyMap<string, CalendarMember>
   removing?: boolean
@@ -36,6 +39,9 @@ export default function BacklogEventCard({
   currentUserId,
   onAction,
   onRemove,
+  onEdit,
+  onMove,
+  featuredMemberName,
   onRate,
   membersById,
   removing = false,
@@ -63,6 +69,9 @@ export default function BacklogEventCard({
       data-event-title={event.title}
       data-coordination-status={event.coordination_status}
     >
+      <div className={'agenda-pending-card__cover-frame' + (pending ? ' agenda-pending-card__calendar-drag' : '')}
+        data-event-id={pending?.id} data-event-title={event.title}
+        title={pending ? 'Arrastra la portada a un día del calendario' : undefined}>
       {showCoverImage ? (
         <div className="agenda-pending-card__cover-media">
           <img
@@ -81,6 +90,11 @@ export default function BacklogEventCard({
           <CategoryIcon category={event.category} size={24} />
         </div>
       )}
+      {(event.monthly_feature_member_id || watched?.monthly_member_pick) &&
+        <span className="agenda-pending-card__star-ribbon" role="img" aria-label="Película del miembro del mes">
+          <Star size={13} fill="currentColor" />
+        </span>}
+      </div>
 
       <div className="agenda-pending-card__content">
         <div className="agenda-pending-card__badges">
@@ -91,18 +105,24 @@ export default function BacklogEventCard({
             {isCreator && (
               <span className="agenda-pending-card__role-badge">Tu propuesta</span>
             )}
-            {pending && <span
+            {pending && <button type="button"
               className="agenda-pending-card__drag-hint"
-              title="Arrastra esta tarjeta sobre un día del calendario"
-              aria-hidden="true"
+              title="Arrastra para reordenar o usa las flechas izquierda y derecha"
+              aria-label={'Reordenar ' + event.title}
+              onKeyDown={(key) => {
+                if (key.key !== 'ArrowLeft' && key.key !== 'ArrowRight') return
+                key.preventDefault()
+                onMove?.(key.key === 'ArrowLeft' ? -1 : 1)
+              }}
             >
               <GripVertical size={13} />
-            </span>}
+            </button>}
           </div>
         </div>
 
         <strong title={event.title}>{event.title}</strong>
-        {watched?.monthly_member_pick && <span className="monthly-member-label"><Star className="monthly-member-star" size={13} /> Elección del miembro del mes</span>}
+        {featuredMemberName ? <span className="monthly-member-label">Elección de {featuredMemberName}</span>
+          : watched?.monthly_member_pick && <span className="monthly-member-label">Elección del miembro del mes</span>}
 
         {event.description && (
           <p className="agenda-pending-card__description" title={event.description}>
@@ -156,6 +176,11 @@ export default function BacklogEventCard({
               <Trash2 size={14} />
             </button>
           )}
+
+          {pending && onEdit && <button type="button" className="agenda-icon-button"
+            aria-label={'Editar ' + event.title} title="Editar sugerencia" disabled={removing} onClick={onEdit}>
+            <Pencil size={14} />
+          </button>}
 
           {safeHref && (
             <a
