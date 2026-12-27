@@ -27,7 +27,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.calendar-monthly-member__movie { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.calendar-monthly-member__caption > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 
 .calendar-monthly-member__add,
 .calendar-monthly-member__pick {
@@ -52,5 +52,6 @@
 }
 
 @media (max-width: 540px) {
-  .calendar-monthly-member { flex-wrap: wrap; justify-content: center; }
+  .calendar-monthly-member__pick { flex: none; padding-inline: .45rem; }
+  .calendar-monthly-member__pick span { display: none; }
 }
