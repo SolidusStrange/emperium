@@ -10,6 +10,8 @@ export interface MovieGachaRound {
   host_name: string | null
   starts_at: string
   status: 'open' | 'finished' | 'failed'
+  selection_mode?: boolean
+  entry_movie_ids?: string[] | null
   winner_id: string | null
   winner_title: string | null
   opening_sent: boolean
@@ -20,6 +22,7 @@ export interface MovieGachaRound {
 export interface MovieGachaBoard {
   round: MovieGachaRound | null
   can_start: boolean
+  choices?: { id: string; title: string }[]
 }
 
 export interface MovieGachaCardDetails {
@@ -52,6 +55,11 @@ export async function playMovieGacha(roundId: string, finish = false): Promise<s
   const { data, error } = await supabase.rpc(finish ? 'finish_movie_gacha' : 'draw_movie_gacha', { p_round_id: roundId })
   if (error) throw new Error(error.message)
   return data
+}
+
+export async function chooseGachaMovie(roundId: string, movieId: string): Promise<void> {
+  const { error } = await supabase.rpc('choose_movie_gacha', { p_round_id: roundId, p_movie_id: movieId })
+  if (error) throw new Error(error.message)
 }
 
 export async function notifyMovieGacha(roundId: string, kind: MovieGachaNotice): Promise<void> {

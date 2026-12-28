@@ -1,4 +1,5 @@
 const changes = [
+  { number: 33, date: '2026-12-28', summary: 'El grupo elige las películas antes de lanzar el gacha.' },
   { number: 32, date: '2026-12-27', summary: 'Anima el gacha y revela la película en una carta con portada y sinopsis.' },
   { number: 31, date: '2026-12-27', summary: 'Permite ordenar y editar pendientes y destaca la película del miembro del mes.' },
   { number: 30, date: '2026-12-27', summary: 'Destaca al Miembro de Emperium y reduce el gacha a cinco películas.' },

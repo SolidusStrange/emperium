@@ -99,9 +99,9 @@ La migración `019_collaborative_member_polls.sql` permite que un miembro aproba
 
 ### Película al azar
 
-En **Pendientes por programar**, cualquier miembro activo puede proponer un horario en **Película al azar**. La ronda elige hasta 5 películas pendientes y todos tiran una vez del mismo grupo. Al finalizar, se programa la película que más salió. Si hay empate se sortea entre las empatadas. Si la ronda llega a la hora propuesta sin cerrarse, termina sin ganadora.
+En **Pendientes por programar**, cualquier miembro activo puede proponer un horario en **Película al azar**. Cada persona elige una película pendiente y puede cambiar su elección hasta el sorteo. Varias personas pueden elegir la misma película y cada elección aporta una entrada. Con al menos dos películas distintas elegidas, cualquier miembro puede lanzar el gacha para programar la ganadora. Si la ronda llega a la hora propuesta sin sortearse, termina sin ganadora.
 
-1. Aplica `029_movie_gacha.sql` y `030_movie_gacha_scheduler.sql` en Supabase antes de publicar el frontend.
+1. Aplica `029_movie_gacha.sql` y `030_movie_gacha_scheduler.sql` en Supabase. Aplica también `033_movie_gacha_group_choices.sql` antes de desplegar la función y el frontend con elecciones.
 2. En **Vault**, crea el secreto `MOVIE_GACHA_PROJECT_URL` con la URL base de ese proyecto de Supabase. Genera un valor aleatorio y guárdalo como `MOVIE_GACHA_JOB_KEY` tanto en **Vault** como en los **Secrets** de Edge Functions.
 3. Despliega la función desde el repo. La función comprueba la sesión de los miembros y autentica por separado el trabajo programado con `MOVIE_GACHA_JOB_KEY`.
 

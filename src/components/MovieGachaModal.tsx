@@ -5,7 +5,7 @@ import MovieGachaCarousel from './MovieGachaCarousel'
 import { isoToSantiagoDateAndTime, santiagoDateTimeToIso } from '../lib/eventHelpers'
 import type { ProposalAuthor } from '../types/calendar'
 import {
-  loadMovieGacha, loadMovieGachaCard, notifyMovieGacha, playMovieGacha, startMovieGacha,
+  chooseGachaMovie, loadMovieGacha, loadMovieGachaCard, notifyMovieGacha, playMovieGacha, startMovieGacha,
   type MovieGachaBoard, type MovieGachaCardDetails, type MovieGachaNotice,
 } from '../services/movieGachaService'
 
@@ -42,12 +42,20 @@ export default function MovieGachaModal({
   const myDraw = round?.results.find((movie) => movie.is_mine)
   const drawCount = round?.results.reduce((total, movie) => total + movie.draw_count, 0) ?? 0
   const openRound = round?.status === 'open'
+  const groupMode = round?.selection_mode === true
+  const votesByMovie = new Map(round?.results.map((movie) => [movie.id, movie]))
+  const choices = (board?.choices ?? []).map(({ id, title }) => votesByMovie.get(id) ?? {
+    id, title, draw_count: 0, is_mine: false, member_ids: [], eligible: true,
+  }).sort((a, b) => b.draw_count - a.draw_count || a.title.localeCompare(b.title, 'es'))
+  const shortlist = (round?.results ?? []).filter((movie) => movie.eligible && movie.draw_count > 0)
   const currentDraw = draw?.roundId === round?.id ? draw : undefined
   const spinning = currentDraw?.spinning ?? false
   const ownMovieId = currentDraw?.movieId ?? myDraw?.id
-  const cardId = openRound || spinning ? ownMovieId : round?.winner_id ?? ownMovieId
-  const cardCount = Math.min(5, Math.max(1, round?.results.length ?? 0))
-  const slotIds = round?.results.map(({ id }) => id).sort() ?? []
+  const cardId = groupMode ? currentDraw?.movieId ?? round?.winner_id
+    : openRound || spinning ? ownMovieId : round?.winner_id ?? ownMovieId
+  const carouselMovies = groupMode && openRound ? shortlist : round?.results ?? []
+  const slotIds = [...(round?.entry_movie_ids ?? carouselMovies.map(({ id }) => id))].sort()
+  const cardCount = Math.max(1, groupMode ? slotIds.length : Math.min(5, slotIds.length))
   const selectedIndex = cardId ? Math.max(0, slotIds.indexOf(cardId)) % cardCount : null
   const cardTitle = round?.results.find(({ id }) => id === cardId)?.title ?? round?.winner_title ?? 'Película sorteada'
   const movie = cardId ? (loadedCard?.id === cardId && loadedCard.movie || {
@@ -114,10 +122,37 @@ export default function MovieGachaModal({
 
   function finish(id: string) {
     setConfirming(false)
+    if (groupMode) {
+      setRoundId(id)
+      setDraw({ roundId: id, movieId: null, spinning: true })
+    }
     void run(async () => {
-      const winner = await playMovieGacha(id, true)
+      let winner: string | null
+      try {
+        winner = await playMovieGacha(id, true)
+      } catch (failure) {
+        setDraw(undefined)
+        throw failure
+      }
+      if (groupMode) {
+        const settled = await loadMovieGacha(id).catch(() => null)
+        if (settled) setBoard(settled)
+        else if (winner) setBoard((previous) => {
+          if (previous?.round?.id !== id) return previous
+          return { ...previous, round: { ...previous.round, status: 'finished', winner_id: winner,
+            winner_title: previous.round.results.find((movie) => movie.id === winner)?.title ?? null } }
+        })
+        setDraw(winner ? { roundId: id, movieId: winner, spinning: true } : undefined)
+      }
       onFinished()
       await notify(id, winner ? 'finished' : 'failed')
+    })
+  }
+
+  function chooseMovie(id: string, movieId: string) {
+    void run(async () => {
+      await chooseGachaMovie(id, movieId)
+      setBoard(await loadMovieGacha(id))
     })
   }
 
@@ -161,7 +196,7 @@ export default function MovieGachaModal({
       {warning && <p role="status" className="agenda-inline-message">{warning}</p>}
       {showForm && (board.can_start ? (
         <form className="agenda-modal__form" onSubmit={create}>
-          <p>Elige cuándo quieren ver la película. Se sorteará un grupo de hasta 5 películas pendientes para todos.</p>
+          <p>Elige cuándo quieren ver la película. Cada miembro podrá elegir una pendiente para el sorteo.</p>
           <div className="agenda-modal__field">
             <label htmlFor={titleId + '-date'}>Fecha</label>
             <input id={titleId + '-date'} name="date" type="date" min={today} defaultValue={suggested.date} required disabled={busy} />
@@ -181,35 +216,42 @@ export default function MovieGachaModal({
             <button type="submit" className="agenda-gacha-button" disabled={busy}><Bell size={16} /> Abrir gacha y avisar</button>
           </footer>
         </form>
-      ) : <p>No hay películas pendientes para sortear.</p>)}
+      ) : <p>Necesitas al menos dos películas pendientes para abrir el gacha.</p>)}
       {round && !showForm && (
         <div className="agenda-modal__form">
-          {openRound && <p>{round.host_name ? 'Propuso ' + round.host_name + '. ' : ''}Cada miembro tiene un tiro.</p>}
-          {(openRound || cardId || spinning) && <MovieGachaCarousel key={round.id} count={cardCount}
+          {openRound && <p>{round.host_name ? 'Propuso ' + round.host_name + '. ' : ''}
+            {groupMode ? 'Elige una película. Puedes cambiar tu elección hasta que alguien lance el gacha.' : 'Cada miembro tiene un tiro.'}</p>}
+          {((openRound && (!groupMode || shortlist.length > 1)) || cardId || spinning) && <MovieGachaCarousel key={round.id} count={cardCount}
             selectedIndex={selectedIndex} movie={movie} spinning={spinning}
             onReveal={() => setDraw((turn) => turn ? { ...turn, spinning: false } : turn)} />}
           <div className="agenda-gacha-result">
             <div className="agenda-gacha-result__status" role="status">
-              {spinning ? <span>Sorteando tu película…</span> : <>
-                {round.status === 'finished' && <><Trophy size={20} /><strong>Ganó {round.winner_title}</strong></>}
+              {spinning ? <span>{groupMode ? 'Sorteando la película del grupo…' : 'Sorteando tu película…'}</span> : <>
+                {round.status === 'finished' && <><Trophy size={20} /><strong>Ganó {round.winner_title ?? movie?.title}</strong></>}
                 {round.status === 'failed' && <strong>Gacha inconcluso. No hubo película ganadora.</strong>}
-                {openRound && (ownMovieId ? <><Dice5 size={20} /><strong>Te salió {movie?.title ?? cardTitle}</strong></>
+                {openRound && groupMode && <span>{shortlist.length < 2 ? 'Elijan al menos dos películas distintas para lanzar el gacha.'
+                  : shortlist.length + ' películas en el sorteo.'}</span>}
+                {openRound && !groupMode && (ownMovieId ? <><Dice5 size={20} /><strong>Te salió {movie?.title ?? cardTitle}</strong></>
                   : <span>Pulsa el dado para conocer tu película.</span>)}
               </>}
             </div>
-            {openRound && (!ownMovieId || spinning) && !confirming && <button type="button" className="agenda-gacha-button"
+            {openRound && !groupMode && (!ownMovieId || spinning) && !confirming && <button type="button" className="agenda-gacha-button"
               disabled={busy || spinning || !round.results.some((movie) => movie.eligible)}
               onClick={() => drawMovie(round.id)}><Dice5 size={17} /> {spinning ? 'Girando…' : 'Tirar gacha'}</button>}
+            {openRound && groupMode && !confirming && <button type="button" className="agenda-gacha-button"
+              disabled={busy || spinning || shortlist.length < 2} onClick={() => setConfirming(true)}>
+              <Dice5 size={17} /> Lanzar gacha</button>}
           </div>
           {!spinning && movie?.description && <details className="movie-gacha-synopsis">
             <summary>Leer sinopsis completa</summary><p>{movie.description}</p>
           </details>}
-          <section aria-label="Resultados del gacha" hidden={spinning}>
-            <h3>Resultados · {drawCount} {drawCount === 1 ? 'tiro' : 'tiros'}</h3>
-            <ul className="agenda-gacha-results">
-              {round.results.map((movie) => (
+          <section aria-label={openRound && groupMode ? 'Películas pendientes para elegir' : 'Resultados del gacha'} hidden={spinning}>
+            <h3>{openRound && groupMode ? 'Películas pendientes' : 'Resultados'} · {drawCount}{' '}
+              {groupMode ? (drawCount === 1 ? 'elección' : 'elecciones') : (drawCount === 1 ? 'tiro' : 'tiros')}</h3>
+            <ul className={'agenda-gacha-results' + (openRound && groupMode ? ' agenda-gacha-choices' : '')}>
+              {(openRound && groupMode ? choices : round.results).map((movie) => (
                 <li key={movie.id} className={movie.id === round.winner_id ? 'is-winner' : undefined}>
-                  <span>{movie.title}{movie.is_mine && <small>Tu tiro</small>}
+                  <span>{movie.title}{movie.is_mine && <small>{groupMode ? 'Tu elección' : 'Tu tiro'}</small>}
                     {openRound && !movie.eligible && <small>Ya no está pendiente</small>}</span>
                   <div className="agenda-gacha-results__draws">
                     {movie.member_ids.map((id) => {
@@ -218,18 +260,25 @@ export default function MovieGachaModal({
                         <MemberAvatar member={member} size="small" />
                       </span>
                     })}
-                    <strong aria-label={movie.draw_count + ' tiros'}>{movie.draw_count}</strong>
+                    <strong aria-label={movie.draw_count + (groupMode ? ' elecciones' : ' tiros')}>{movie.draw_count}</strong>
+                    {openRound && groupMode && <button type="button" className="agenda-secondary-button"
+                      aria-label={'Elegir ' + movie.title} aria-pressed={movie.is_mine}
+                      disabled={busy || confirming || movie.is_mine} onClick={() => chooseMovie(round.id, movie.id)}>
+                      {movie.is_mine ? 'Elegida' : 'Elegir'}</button>}
                   </div>
                 </li>
               ))}
             </ul>
           </section>
-          {openRound && confirming && <p role="status">Se cerrará con los tiros recibidos. Si hay empate se sorteará entre las primeras. Si no hay resultados válidos, quedará inconcluso.</p>}
+          {openRound && confirming && <p role="status">{groupMode
+            ? 'Se cierran las elecciones y se programa la película que salga. Cada elección cuenta como una entrada al sorteo.'
+            : 'Se cerrará con los tiros recibidos. Si hay empate se sorteará entre las primeras. Si no hay resultados válidos, quedará inconcluso.'}</p>}
           <footer className="agenda-modal__actions" inert={spinning}>
             {openRound && (confirming ? <>
               <button type="button" className="agenda-secondary-button" disabled={busy} onClick={() => setConfirming(false)}>Volver</button>
-              <button type="button" className="agenda-primary-button" disabled={busy} onClick={() => finish(round.id)}>Confirmar cierre</button>
-            </> : <button type="button" className="agenda-secondary-button" disabled={busy} onClick={() => setConfirming(true)}>Finalizar gacha</button>)}
+              <button type="button" className="agenda-primary-button" disabled={busy || (groupMode && shortlist.length < 2)}
+                onClick={() => finish(round.id)}>{groupMode ? 'Confirmar sorteo' : 'Confirmar cierre'}</button>
+            </> : !groupMode && <button type="button" className="agenda-secondary-button" disabled={busy} onClick={() => setConfirming(true)}>Finalizar gacha</button>)}
             {!confirming && openRound && !round.opening_sent && (round.created_by === userId || isAdmin) &&
               <button type="button" className="agenda-secondary-button" disabled={busy} onClick={() => void run(() => notify(round.id, 'opened'))}>
                 <Bell size={15} /> Avisar en Discord</button>}

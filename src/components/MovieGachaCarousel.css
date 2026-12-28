@@ -118,6 +118,8 @@
 
 .agenda-gacha-result { justify-content: space-between; flex-wrap: wrap; }
 .agenda-gacha-result__status { display: flex; align-items: center; gap: .5rem; }
+.agenda-gacha-choices { max-height: 17rem; overflow-y: auto; padding-inline-end: .25rem; }
+.agenda-gacha-choices .agenda-secondary-button { min-height: 30px; padding: .25rem .5rem; font-size: .75rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .movie-gacha-card__flip { transition: none; }

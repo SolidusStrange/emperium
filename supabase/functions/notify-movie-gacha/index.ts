@@ -14,7 +14,7 @@ const serviceClient = () => createClient(
 async function sendNotice(roundId: string, kind: NoticeKind, caller?: { userId: string; isAdmin: boolean }) {
   const admin = serviceClient()
   const { data: round, error } = await admin.from('movie_gacha_rounds')
-    .select('created_by, host_name, starts_at, status, winner_title').eq('id', roundId).maybeSingle()
+    .select('created_by, host_name, starts_at, status, winner_title, selection_mode').eq('id', roundId).maybeSingle()
   if (error) throw new RequestError('No se pudo consultar el gacha.', 503)
   if (!round) throw new RequestError('No se encontró el gacha.', 404)
   const opening = kind === 'opened'
@@ -44,7 +44,7 @@ async function sendNotice(roundId: string, kind: NoticeKind, caller?: { userId: 
   const date = when.format(start) + ' (Santiago)'
   const content = {
     opened: {
-      summary: 'Hay un gacha de películas abierto.',
+      summary: round.selection_mode ? 'Hay un gacha abierto. Elige una película pendiente para el sorteo.' : 'Hay un gacha de películas abierto.',
       title: 'Película al azar · Gacha abierto',
       description: (round.host_name || 'Un miembro') + ' propuso ver una película el ' + date + '.',
     },
@@ -68,7 +68,9 @@ async function sendNotice(roundId: string, kind: NoticeKind, caller?: { userId: 
       enforce_nonce: true,
       embeds: [{
         title: content.title,
-        description: content.description + '\n[' + (opening ? 'Participar en el gacha' : 'Ver resultado en Emperium') + '](' + voteUrl.href + ')',
+        description: content.description + '\n[' + (opening
+          ? round.selection_mode ? 'Elegir mi película' : 'Participar en el gacha'
+          : 'Ver resultado en Emperium') + '](' + voteUrl.href + ')',
         url: voteUrl.href,
         color: 0xf3bb66,
       }],
